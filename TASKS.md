@@ -1,0 +1,50 @@
+# 开发任务清单 (`TASKS.md`)
+
+- [x] **阶段一：需求分析及官方源码调研**
+  - [x] 核实 `vernesong/OpenClash` UCI 配置、运行模式、链名称、`0x162` 标记、`utun` 与重载 `sleep 5` 机制
+  - [x] 核实 `openwrt/firewall4` `ruleset.uc`、`main.uc`、`nftables.d` 原子加载与脚本 include 约束
+  - [x] 核实 `openwrt/luci` `luci.mk`、客户端 JS View、`menu.d` 与 `rpcd/acl.d` 规范
+  - [x] 核实 `MetaCubeX/mihomo` External Controller REST API 路由与鉴权机制
+- [x] **阶段二：网络拓扑分析、威胁建模及安全架构设计**
+  - [x] 建立双层防火墙架构与各代理模式报文路径矩阵（`ARCHITECTURE.md`）
+  - [x] 制定 9 状态机转换表与防抖恢复机制
+  - [x] 完成威胁建模与诚实安全边界声明（`SECURITY.md`、`DECISIONS.md`）
+- [ ] **阶段三：项目初始化、UCI 配置和公共模块开发**
+  - [ ] 默认 UCI 配置文件 `root/etc/config/openclash-killswitch`
+  - [ ] 公共安全校验与锁模块 `core.sh`
+  - [ ] 分级内存日志、轮转与敏感信息脱敏模块 `logging.sh`
+  - [ ] UCI 解析、版本迁移、冲突检测、快照备份与限时确认回滚模块 `config.sh`
+- [ ] **阶段四：fw3/fw4 防火墙后端开发**
+  - [ ] 网络与防火墙后端识别模块 `network.sh`
+  - [ ] DNS 防泄漏与域名集合模块 `dns.sh`、IPv6 防护与 RA 风险检测模块 `ipv6.sh`
+  - [ ] `fw4` (`nftables`) 双层规则引擎 `firewall-nft.sh`
+  - [ ] `fw3` (`iptables`/`ip6tables`/`ipset`) 双层规则引擎 `firewall-iptables.sh`
+  - [ ] 统一防火墙调度、完整性校验、计数器与 `conntrack` 清理门面 `firewall.sh`
+- [ ] **阶段五：OpenClash 联动及健康检测开发**
+  - [ ] OpenClash 配置/API/模式/节点/`DIRECT` 审计联动模块 `openclash.sh`
+  - [ ] 多方式组合健康检测与 5 种判定逻辑模块 `health.sh`
+- [ ] **阶段六：procd 守护进程、状态机与 CLI 开发**
+  - [ ] 9 状态机与历史统计模块 `state-machine.sh`
+  - [ ] 守护主循环与信号热加载模块 `monitor.sh`
+  - [ ] `procd` 启动脚本 `/etc/init.d/openclash-killswitch`、`hotplug` 与 `uci-defaults`
+  - [ ] 全功能 CLI 工具 `root/usr/bin/openclash-killswitch`
+- [ ] **阶段七：LuCI 前端及 RPC 接口开发**
+  - [ ] 最小权限 `rpcd` 后端插件与 `acl.d`、`menu.d`
+  - [ ] 简体中文默认界面及 `po/templates`、`po/zh_Hans` 多语言文件
+  - [ ] 仪表盘、全局配置、设备管理、流量策略、健康检测、出口 IP、旁路由专项、定时与告警、统计、诊断与故障模拟全部视图
+- [ ] **阶段八：设备管理、策略管理、出口 IP 管理及告警开发**
+  - [ ] 多维度设备识别与优先级解析 `devices.sh`
+  - [ ] 预置策略模板库（Claude / Claude Code / ChatGPT / Codex / Cursor / Gemini / 通用 AI / 全流量 / 自定义）
+  - [ ] 9 渠道通知告警模块 `notification.sh`
+- [ ] **阶段九：旁路由诊断、主路由配置生成器及统计功能开发**
+  - [ ] 旁路由 10 项安全诊断与 6 平台主路由规则生成器 `diagnostics.sh`
+- [ ] **阶段十：安装、卸载、升级和自动化构建开发**
+  - [ ] OpenWrt 标准 `Makefile`、`scripts/install.sh`、`uninstall.sh`、`build.sh`、`doctor.sh`
+  - [ ] GitHub Actions 全流程 CI/CD 工作流
+- [ ] **阶段十一：自动化测试和故障注入测试**
+  - [ ] 单元测试、集成测试、安全测试
+  - [ ] Docker Linux 内核 `ip netns` + `veth` + `nftables`/`iptables` + `tcpdump` 真实报文级防泄漏专项测试
+- [ ] **阶段十二：安全审计、性能优化和缺陷修复**
+  - [ ] ShellCheck、JavaScript 语法与 XSS/注入全面扫描、100+ 设备集合性能基准测试
+- [ ] **阶段十三：文档完善、软件包构建和最终交付**
+  - [ ] 全部 `docs/*.md`、`README.md`、`README_EN.md`、`CHANGELOG.md`、真实 `.ipk`/`.apk` 构建与 `TEST_REPORT.md`

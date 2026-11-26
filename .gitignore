@@ -1,0 +1,16 @@
+# Build artifacts and temporary outputs
+build/
+dist/
+*.ipk
+*.apk
+*.sha256
+*.tar.gz
+*.o
+*.pyc
+__pycache__/
+node_modules/
+.DS_Store
+*.swp
+*~
+/tmp/
+tests/.tmp/
