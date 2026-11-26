@@ -5,6 +5,15 @@
 - `MINOR`：向后兼容的新增防火墙后端特性、检测协议、通知渠道或 LuCI 页面。
 - `PATCH`：安全加固、缺陷修复与性能优化。
 
+## [1.0.0-r2] - 2026-11-26
+
+### Fixed
+- **BUG-013**：离线安装 `.ipk` 报 `cannot find dependency jq/conntrack` 与 `incompatible with the architectures configured`。软件包依赖精简为 `libc, luci-base, rpcd`，运行时改用 OpenWrt 自带的 `ucode` / `jsonfilter` / `awk`，`jq`、`conntrack`、`curl` 变为可选（缺少 `curl` 时健康检测失败并保持熔断，不会放行直连）。
+- **BUG-014**：`teardown` 与 `init.d stop` 在 `enabled=0` 时无限互相递归（卸载时进程风暴），已加入重入保护。
+
+### Added
+- `tests/integration/test_opkg_offline_install.sh`：在官方 OpenWrt rootfs 容器中离线 `opkg install/remove` 回归测试。
+
 ## [1.0.0] - 2026-11-25
 
 ### Added

@@ -52,7 +52,7 @@ INSTALLED_BYTES="$(du -sk "$DATA_DIR" | awk '{print $1 * 1024}')"
 cat > "${CTRL_DIR}/control" <<EOF
 Package: ${PKG_NAME}
 Version: ${FULL_VER}
-Depends: libc, luci-base, rpcd, curl, jq, ca-bundle, ip-full, conntrack
+Depends: libc, luci-base, rpcd
 Section: luci
 Category: LuCI
 Architecture: all
@@ -149,11 +149,6 @@ arch = noarch
 license = Apache-2.0
 depend = luci-base
 depend = rpcd
-depend = curl
-depend = jq
-depend = ca-bundle
-depend = ip-full
-depend = conntrack
 EOF
 pack_root_tgz "$APK_DIR" "$APK_FILE"
 

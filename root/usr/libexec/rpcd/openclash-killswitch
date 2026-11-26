@@ -228,7 +228,7 @@ EOF
 				mkdir -p "$OCKS_DATA_DIR" 2>/dev/null || true
 				_tmp_p="${OCKS_CUSTOM_PRESETS_FILE}.tmp.$$"
 				printf '%s\n' "$_cnt_str" > "$_tmp_p"
-				if command -v jq >/dev/null 2>&1 && ! jq empty "$_tmp_p" 2>/dev/null; then
+				if ! ocks_json_valid "$_tmp_p"; then
 					rm -f "$_tmp_p"
 					printf '{"ok":false,"error":"invalid_json"}\n'
 				else

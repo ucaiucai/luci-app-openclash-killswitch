@@ -39,7 +39,9 @@ stop_service() {
 	config_load "openclash-killswitch"
 	config_get_bool enabled "global" "enabled" "1"
 	if [ "$enabled" -eq 0 ]; then
-		"$PROG" teardown --confirm-unprotected >/dev/null 2>&1 || true
+		# Re-entrancy guard (BUG-014): `teardown` itself calls `init.d stop`; never recurse.
+		[ "${OCKS_IN_TEARDOWN:-0}" = "1" ] && return 0
+		OCKS_IN_TEARDOWN=1 "$PROG" teardown --confirm-unprotected >/dev/null 2>&1 || true
 	else
 		logger -p daemon.warning -t "openclash-killswitch" \
 			"守护进程已停止；根据安全原则，永久防直连基础保护层 (Layer 1) 仍继续生效。" 2>/dev/null || true

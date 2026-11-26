@@ -227,9 +227,20 @@ ocks_oc_get_node_status() {
 		return 1
 	fi
 
-	if command -v jq >/dev/null 2>&1 && [ -n "$_proxies_json" ]; then
+	_parsed=""
+	if [ -n "$_proxies_json" ] && ocks_has_ucode_helper; then
+		ocks_ensure_dirs
+		_jh_v="${OCKS_RUN_DIR}/.jh_ver.$$"
+		_jh_p="${OCKS_RUN_DIR}/.jh_proxies.$$"
+		printf '%s' "$_ver_json" > "$_jh_v"
+		printf '%s' "$_proxies_json" > "$_jh_p"
+		_parsed="$(OCKS_JH_CMD=node OCKS_JH_VER="$_jh_v" OCKS_JH_PROXIES="$_jh_p" \
+			OCKS_JH_PG="$_pref_grp" OCKS_JH_PM="$_pmode" ucode "$OCKS_JSON_HELPER" 2>/dev/null || true)"
+		rm -f "$_jh_v" "$_jh_p"
+	elif [ -n "$_proxies_json" ] && command -v jq >/dev/null 2>&1; then
 		_ver="$(printf '%s' "$_ver_json" | jq -r '.version // ""' 2>/dev/null || true)"
-		_parsed="$(printf '%s' "$_proxies_json" | jq -r --arg pg "$_pref_grp" --arg pm "$_pmode" '
+		_parsed="mihomo_version=${_ver}
+$(printf '%s' "$_proxies_json" | jq -r --arg pg "$_pref_grp" --arg pm "$_pmode" '
 			.proxies as $p |
 			(if $pg != "" and ($p[$pg] != null) then $pg
 			 elif $pm == "global" and ($p["GLOBAL"] != null) then "GLOBAL"
@@ -241,9 +252,13 @@ ocks_oc_get_node_status() {
 			($p[$now].now // $now) as $leaf |
 			"active_group=\($grp)\nactive_node=\($now)\nleaf_node=\($leaf)"
 		' 2>/dev/null || true)"
-		_agrp="$(printf '%s\n' "$_parsed" | awk -F= '$1=="active_group"{print $2}')"
-		_anode="$(printf '%s\n' "$_parsed" | awk -F= '$1=="active_node"{print $2}')"
-		_leaf="$(printf '%s\n' "$_parsed" | awk -F= '$1=="leaf_node"{print $2}')"
+	fi
+
+	if [ -n "$_parsed" ]; then
+		_ver="$(printf '%s\n' "$_parsed" | awk -F= '$1=="mihomo_version"{sub(/^[^=]*=/,""); print; exit}')"
+		_agrp="$(printf '%s\n' "$_parsed" | awk -F= '$1=="active_group"{sub(/^[^=]*=/,""); print; exit}')"
+		_anode="$(printf '%s\n' "$_parsed" | awk -F= '$1=="active_node"{sub(/^[^=]*=/,""); print; exit}')"
+		_leaf="$(printf '%s\n' "$_parsed" | awk -F= '$1=="leaf_node"{sub(/^[^=]*=/,""); print; exit}')"
 		_direct_sel=0
 		if [ "$_pmode" = "direct" ] || [ "$_anode" = "DIRECT" ] || [ "$_leaf" = "DIRECT" ]; then
 			_direct_sel=1
@@ -279,11 +294,19 @@ ocks_oc_audit_direct_fallback() {
 		return 1
 	fi
 
-	# Inspect active connections in Mihomo API if jq & protected_v4.list available
+	# Inspect active connections in Mihomo API (ucode helper -> jq) if protected_v4.list available
 	_prot_v4="${OCKS_RUN_DIR}/compiled/protected_v4.list"
-	if command -v jq >/dev/null 2>&1 && [ -s "$_prot_v4" ]; then
+	if [ -s "$_prot_v4" ] && { ocks_has_ucode_helper || command -v jq >/dev/null 2>&1; }; then
 		_conns="$(ocks_oc_api_request GET "/connections" 2 || true)"
 		if [ -n "$_conns" ]; then
+			_leaked_ids=""
+			if ocks_has_ucode_helper; then
+				_jh_c="${OCKS_RUN_DIR}/.jh_conns.$$"
+				printf '%s' "$_conns" > "$_jh_c"
+				_leaked_ids="$(OCKS_JH_CMD=direct OCKS_JH_CONNS="$_jh_c" OCKS_JH_PROT="$_prot_v4" \
+					ucode "$OCKS_JSON_HELPER" 2>/dev/null || true)"
+				rm -f "$_jh_c"
+			else
 			_prot_ips_json="$(jq -R -s 'split("\n") | map(select(length > 0))' < "$_prot_v4" 2>/dev/null || echo '[]')"
 			_leaked_ids="$(printf '%s' "$_conns" | jq -r --argjson pips "$_prot_ips_json" '
 				.connections[]? |
@@ -292,9 +315,11 @@ ocks_oc_audit_direct_fallback() {
 				select((.chains // []) | index("DIRECT") != null) |
 				"\(.id)\t\(.metadata.sourceIP)\t\(.metadata.host // .metadata.destinationIP)"
 			' 2>/dev/null || true)"
+			fi
 			if [ -n "$_leaked_ids" ]; then
 				printf '%s\n' "$_leaked_ids" | while IFS="$(printf '\t')" read -r _cid _csip _cdst; do
 					[ -n "$_cid" ] || continue
+					case "$_cid" in *[!A-Za-z0-9-]*) continue ;; esac
 					ocks_oc_api_request DELETE "/connections/${_cid}" 1 >/dev/null 2>&1 || true
 					ocks_log_error "OPENCLASH" "拦截并强制断开受保护终端 (${_csip} -> ${_cdst}) 的 Mihomo DIRECT 直连连接 (id=${_cid})" "$_csip"
 				done

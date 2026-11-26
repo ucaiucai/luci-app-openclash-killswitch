@@ -232,16 +232,16 @@ ocks_compile_targets() {
 				fi
 			done
 			# Load preset template domains & CIDRs from presets.json / custom_presets.json
-			if [ -n "$_ptpl" ] && command -v jq >/dev/null 2>&1; then
+			if [ -n "$_ptpl" ] && ocks_valid_id "$_ptpl"; then
 				for _tfile in "$OCKS_PRESETS_FILE" "$OCKS_CUSTOM_PRESETS_FILE"; do
 					[ -f "$_tfile" ] || continue
-					jq -r --arg id "$_ptpl" '.templates[]? | select(.id == $id) | (.domains[]?, .domain_suffixes[]?)' "$_tfile" 2>/dev/null | while IFS= read -r _td; do
+					{ ocks_json_tpl_values "$_tfile" "$_ptpl" domains; ocks_json_tpl_values "$_tfile" "$_ptpl" domain_suffixes; } | while IFS= read -r _td; do
 						ocks_valid_domain "$_td" && printf '%s\n' "${_td#.}" >> "${_stage}/domain_names.list"
 					done
-					jq -r --arg id "$_ptpl" '.templates[]? | select(.id == $id) | .cidrs_v4[]?' "$_tfile" 2>/dev/null | while IFS= read -r _tc4; do
+					ocks_json_tpl_values "$_tfile" "$_ptpl" cidrs_v4 | while IFS= read -r _tc4; do
 						ocks_valid_cidr4 "$_tc4" && printf '%s\n' "$_tc4" >> "${_stage}/domain_v4_cidrs.list"
 					done
-					jq -r --arg id "$_ptpl" '.templates[]? | select(.id == $id) | .cidrs_v6[]?' "$_tfile" 2>/dev/null | while IFS= read -r _tc6; do
+					ocks_json_tpl_values "$_tfile" "$_ptpl" cidrs_v6 | while IFS= read -r _tc6; do
 						ocks_valid_cidr6 "$_tc6" && printf '%s\n' "$_tc6" >> "${_stage}/domain_v6_cidrs.list"
 					done
 				done

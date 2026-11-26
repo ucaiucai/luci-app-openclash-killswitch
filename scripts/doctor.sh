@@ -38,15 +38,25 @@ else
 fi
 
 # 3. Runtime Dependencies
-for req in sh awk sed grep curl; do
+for req in sh awk sed grep jsonfilter; do
 	if command -v "$req" >/dev/null 2>&1; then
 		report_ok "核心依赖已安装: ${req}"
+	elif [ "$req" = "jsonfilter" ] && [ ! -f "${TARGET_ROOT}/etc/openwrt_release" ]; then
+		report_warn "开发/沙箱环境缺少 jsonfilter（OpenWrt 由 luci-base 依赖自动提供）"
 	else
 		report_fail "缺少核心运行依赖: ${req}"
 	fi
 done
 
-for opt in jq ip conntrack logger; do
+# curl is pulled in by luci-app-openclash; without it health checks fail and the
+# plugin stays fail-closed (blocked) instead of leaking.
+if command -v curl >/dev/null 2>&1; then
+	report_ok "健康检测组件已安装: curl"
+else
+	report_warn "未安装 curl：健康检测将始终失败并保持熔断阻断（安装 OpenClash 时会自动安装 curl）"
+fi
+
+for opt in ucode ip conntrack jq logger; do
 	if command -v "$opt" >/dev/null 2>&1; then
 		report_ok "增强组件已安装: ${opt}"
 	else

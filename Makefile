@@ -5,7 +5,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-app-openclash-killswitch
 PKG_VERSION:=1.0.0
-PKG_RELEASE:=1
+PKG_RELEASE:=2
 PKG_LICENSE:=Apache-2.0
 PKG_LICENSE_FILES:=LICENSE
 PKG_MAINTAINER:=OpenClash Kill Switch Contributors
@@ -15,7 +15,7 @@ LUCI_TYPE:=app
 LUCI_BASENAME:=openclash-killswitch
 LUCI_TITLE:=LuCI support for OpenClash Fail-Closed Kill Switch
 LUCI_DESCRIPTION:=Production-grade two-layer Fail-Closed anti-leak Kill Switch for OpenWrt and OpenClash (supports fw4/nftables, fw3/iptables, bypass router audit, and multi-device policies).
-LUCI_DEPENDS:=+luci-base +rpcd +curl +jq +ca-bundle +ip-full +conntrack
+LUCI_DEPENDS:=+luci-base +rpcd
 LUCI_PKGARCH:=all
 
 define Package/$(PKG_NAME)/conffiles

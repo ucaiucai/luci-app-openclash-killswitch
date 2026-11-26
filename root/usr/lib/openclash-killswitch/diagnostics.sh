@@ -332,7 +332,7 @@ ocks_diagnostics_run() {
 
 	# Dependency check
 	_deps=""
-	for _bin in sh awk sed grep curl jq nft iptables ip6tables ipset ip conntrack logger; do
+	for _bin in sh awk sed grep curl jsonfilter ucode jq nft iptables ip6tables ipset ip conntrack logger; do
 		if command -v "$_bin" >/dev/null 2>&1; then
 			_deps="${_deps}${_bin}:ok "
 		else

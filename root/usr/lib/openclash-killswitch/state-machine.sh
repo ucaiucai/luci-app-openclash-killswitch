@@ -571,9 +571,29 @@ EOF
 ocks_stats_export_csv() {
 	printf 'timestamp,epoch,type,state,latency_ms,duration_sec,exit_ipv4,reason\n'
 	[ -f "$OCKS_HISTORY_FILE" ] || return 0
-	if command -v jq >/dev/null 2>&1; then
-		jq -r '[.ts, .epoch, .type, .state, .latency_ms, .duration_sec, .exit_ipv4, .reason] | @csv' "$OCKS_HISTORY_FILE" 2>/dev/null || true
-	fi
+	# Pure awk JSONL -> CSV (no jq dependency). Only flat string/number fields are extracted.
+	awk '
+	function jget(line, key,    re, s, v) {
+		re = "\"" key "\"[ \t]*:[ \t]*"
+		if (!match(line, re)) return ""
+		s = substr(line, RSTART + RLENGTH)
+		if (substr(s, 1, 1) == "\"") {
+			s = substr(s, 2); v = ""
+			while (length(s) > 0) {
+				c = substr(s, 1, 1)
+				if (c == "\\") { v = v substr(s, 2, 1); s = substr(s, 3); continue }
+				if (c == "\"") break
+				v = v c; s = substr(s, 2)
+			}
+			return v
+		}
+		if (match(s, /^[^,}]*/)) { v = substr(s, 1, RLENGTH); gsub(/[ \t]/, "", v); if (v == "null") v = ""; return v }
+		return ""
+	}
+	function q(v) { gsub(/"/, "\"\"", v); return "\"" v "\"" }
+	NF {
+		printf "%s,%s,%s,%s,%s,%s,%s,%s\n", q(jget($0,"ts")), q(jget($0,"epoch")), q(jget($0,"type")), q(jget($0,"state")), q(jget($0,"latency_ms")), q(jget($0,"duration_sec")), q(jget($0,"exit_ipv4")), q(jget($0,"reason"))
+	}' "$OCKS_HISTORY_FILE" 2>/dev/null || true
 }
 
 ocks_stats_clear() {

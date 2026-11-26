@@ -744,3 +744,50 @@ ocks_uci_commit() {
 	fi
 	return 0
 }
+
+# ---------------------------------------------------------------------------
+# Portable JSON helpers (BUG-013): no hard dependency on `jq`.
+# Priority: ucode (OpenWrt 22.03+/iStoreOS) -> jsonfilter (all OpenWrt) -> jq (optional).
+# ---------------------------------------------------------------------------
+OCKS_JSON_HELPER="${OCKS_JSON_HELPER:-${OCKS_LIB_DIR}/json-helper.uc}"
+
+ocks_has_ucode_helper() {
+	command -v ucode >/dev/null 2>&1 && [ -f "$OCKS_JSON_HELPER" ]
+}
+
+# ocks_json_valid FILE -> 0 if FILE is syntactically valid JSON
+ocks_json_valid() {
+	[ -s "${1:-}" ] || return 1
+	if command -v jsonfilter >/dev/null 2>&1; then
+		jsonfilter -i "$1" -e '@' >/dev/null 2>&1
+		return $?
+	elif command -v ucode >/dev/null 2>&1; then
+		OCKS_JV_FILE="$1" ucode -e 'let fs=require("fs"); json(fs.readfile(getenv("OCKS_JV_FILE")));' >/dev/null 2>&1
+		return $?
+	elif command -v jq >/dev/null 2>&1; then
+		jq empty "$1" >/dev/null 2>&1
+		return $?
+	fi
+	# No JSON parser available: minimal structural sanity check
+	_jv_first="$(tr -d ' \t\r\n' < "$1" | cut -c1)"
+	[ "$_jv_first" = "{" ] || [ "$_jv_first" = "[" ]
+}
+
+# ocks_json_tpl_values FILE TEMPLATE_ID FIELD -> one array value per line
+# TEMPLATE_ID must pass ocks_valid_id; FIELD is restricted to a fixed whitelist.
+ocks_json_tpl_values() {
+	_jt_file="${1:-}"
+	_jt_id="${2:-}"
+	_jt_field="${3:-}"
+	[ -f "$_jt_file" ] || return 1
+	ocks_valid_id "$_jt_id" || return 1
+	case "$_jt_field" in
+		domains|domain_suffixes|cidrs_v4|cidrs_v6) ;;
+		*) return 1 ;;
+	esac
+	if command -v jsonfilter >/dev/null 2>&1; then
+		jsonfilter -i "$_jt_file" -e "@.templates[@.id='${_jt_id}'].${_jt_field}[*]" 2>/dev/null || true
+	elif command -v jq >/dev/null 2>&1; then
+		jq -r --arg id "$_jt_id" --arg f "$_jt_field" '.templates[]? | select(.id == $id) | .[$f][]?' "$_jt_file" 2>/dev/null || true
+	fi
+}

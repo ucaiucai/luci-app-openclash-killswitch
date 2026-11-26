@@ -261,8 +261,9 @@ case "$CMD" in
 		fi
 		ocks_uci_set openclash-killswitch global enabled "0"
 		ocks_uci_commit openclash-killswitch
-		if [ -z "$OCKS_ROOT" ] && [ -x /etc/init.d/openclash-killswitch ]; then
-			/etc/init.d/openclash-killswitch stop >/dev/null 2>&1 || true
+		if [ -z "$OCKS_ROOT" ] && [ -x /etc/init.d/openclash-killswitch ] && [ "${OCKS_IN_TEARDOWN:-0}" != "1" ]; then
+			# BUG-014: guard prevents init.d stop_service (enabled=0) from re-invoking teardown
+			OCKS_IN_TEARDOWN=1 /etc/init.d/openclash-killswitch stop >/dev/null 2>&1 || true
 		fi
 		ocks_fw_teardown_all
 		ocks_fsm_load
