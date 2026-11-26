@@ -1,0 +1,13 @@
+#!/bin/sh
+# shellcheck shell=sh
+# Hotplug interface hook (15-openclash-killswitch runs before 20-firewall)
+# Ensures WAN reconnect / interface change never leaves protected clients unguarded.
+
+case "${ACTION:-}" in
+	ifup|ifdown|ifupdate|reload)
+		if [ -x /usr/bin/openclash-killswitch ]; then
+			/usr/bin/openclash-killswitch firewall-sync >/dev/null 2>&1 &
+		fi
+		;;
+esac
+exit 0

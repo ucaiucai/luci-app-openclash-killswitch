@@ -1,0 +1,44 @@
+#!/bin/sh
+# shellcheck shell=sh
+# Post-install initialization & environment safety preflight for OpenClash Kill Switch
+
+chmod 0600 /etc/config/openclash-killswitch 2>/dev/null || true
+chmod 0755 /etc/init.d/openclash-killswitch /usr/bin/openclash-killswitch /usr/libexec/rpcd/openclash-killswitch 2>/dev/null || true
+chmod 0755 /usr/lib/openclash-killswitch/*.sh /usr/share/openclash-killswitch/firewall.include 2>/dev/null || true
+
+# Register ucitrack entry so LuCI Apply triggers reload_service cleanly
+if [ -f /etc/config/ucitrack ] && command -v uci >/dev/null 2>&1; then
+	uci -q batch <<-EOF >/dev/null 2>&1 || true
+		delete ucitrack.@openclash-killswitch[-1]
+		add ucitrack openclash-killswitch
+		set ucitrack.@openclash-killswitch[-1].init='openclash-killswitch'
+		commit ucitrack
+	EOF
+fi
+
+# Register firewall include for fw3/fw4 reload resilience
+if [ -f /etc/config/firewall ] && command -v uci >/dev/null 2>&1; then
+	uci -q batch <<-EOF >/dev/null 2>&1 || true
+		delete firewall.openclash_killswitch
+		set firewall.openclash_killswitch=include
+		set firewall.openclash_killswitch.type='script'
+		set firewall.openclash_killswitch.path='/usr/share/openclash-killswitch/firewall.include'
+		set firewall.openclash_killswitch.reload='1'
+		commit firewall
+	EOF
+fi
+
+# Clear LuCI caches and reload rpcd ACLs
+rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache /var/luci-indexcache* 2>/dev/null || true
+[ -x /etc/init.d/rpcd ] && /etc/init.d/rpcd reload >/dev/null 2>&1 || true
+
+# Run preflight check before enabling service (prevents conflict if 192.168.1.100 == router IP)
+if /usr/bin/openclash-killswitch check --validate >/dev/null 2>&1; then
+	/etc/init.d/openclash-killswitch enable >/dev/null 2>&1 || true
+	/etc/init.d/openclash-killswitch start >/dev/null 2>&1 || true
+else
+	logger -p daemon.err -t "openclash-killswitch" \
+		"首次安装预检发现默认配置与当前网络地址冲突，已阻止自动激活危险规则，请在 LuCI -> 服务 -> OpenClash Kill Switch 中修改受保护设备后启用！" 2>/dev/null || true
+fi
+
+exit 0

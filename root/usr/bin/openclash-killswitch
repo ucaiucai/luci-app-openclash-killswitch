@@ -1,0 +1,513 @@
+#!/bin/sh
+# shellcheck shell=sh
+# OpenClash Kill Switch - Unified Command Line Interface (CLI)
+# Copyright (c) 2026 OpenClash Kill Switch Contributors
+# Licensed under the Apache License, Version 2.0
+
+OCKS_LIB_DIR="${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}"
+if [ ! -d "$OCKS_LIB_DIR" ]; then
+	_self_dir="$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)"
+	OCKS_LIB_DIR="${_self_dir}/../lib/openclash-killswitch"
+fi
+
+# shellcheck source=../lib/openclash-killswitch/core.sh
+. "${OCKS_LIB_DIR}/core.sh"
+# shellcheck source=../lib/openclash-killswitch/logging.sh
+. "${OCKS_LIB_DIR}/logging.sh"
+# shellcheck source=../lib/openclash-killswitch/config.sh
+. "${OCKS_LIB_DIR}/config.sh"
+# shellcheck source=../lib/openclash-killswitch/network.sh
+. "${OCKS_LIB_DIR}/network.sh"
+# shellcheck source=../lib/openclash-killswitch/devices.sh
+. "${OCKS_LIB_DIR}/devices.sh"
+# shellcheck source=../lib/openclash-killswitch/dns.sh
+. "${OCKS_LIB_DIR}/dns.sh"
+# shellcheck source=../lib/openclash-killswitch/ipv6.sh
+. "${OCKS_LIB_DIR}/ipv6.sh"
+# shellcheck source=../lib/openclash-killswitch/openclash.sh
+. "${OCKS_LIB_DIR}/openclash.sh"
+# shellcheck source=../lib/openclash-killswitch/firewall.sh
+. "${OCKS_LIB_DIR}/firewall.sh"
+# shellcheck source=../lib/openclash-killswitch/health.sh
+. "${OCKS_LIB_DIR}/health.sh"
+# shellcheck source=../lib/openclash-killswitch/notification.sh
+. "${OCKS_LIB_DIR}/notification.sh"
+# shellcheck source=../lib/openclash-killswitch/state-machine.sh
+. "${OCKS_LIB_DIR}/state-machine.sh"
+# shellcheck source=../lib/openclash-killswitch/diagnostics.sh
+. "${OCKS_LIB_DIR}/diagnostics.sh"
+# shellcheck source=../lib/openclash-killswitch/monitor.sh
+. "${OCKS_LIB_DIR}/monitor.sh"
+
+ocks_cli_usage() {
+	cat <<'EOF'
+OpenClash Kill Switch CLI (openclash-killswitch)
+
+用法:
+  openclash-killswitch <command> [options]
+
+核心命令:
+  status        查询插件实时运行状态、防火墙层级、OpenClash 联动及风险摘要
+  start         进行安全预检并启动守护进程及双层防火墙保护
+  stop          停止后台健康检测守护进程（默认保留第一层永久防直连保护！）
+  block         立即触发熔断阻断（支持全局、--device <id> 或 --group <id>）
+  unblock       解除手动熔断并重新执行健康与出口校验（不删除永久防直连保护）
+  check         立即执行健康探测或配置合法性校验（--validate）
+  diagnose      执行全景环境、DNS/IPv6/旁路由风险诊断并生成脱敏报告
+  reload        原子重新编译并热加载配置与防火墙规则
+  devices       查看已配置的受保护设备及当前局域网在线设备发现列表
+  rules         查看当前生效的双层防火墙规则与数据包计数器（支持 --dry-run）
+  logs          查询运行/熔断/恢复/出口变化日志（支持按级别、类别、设备筛选）
+  export        导出当前 UCI 配置文件（支持 --redact 脱敏导出或 --stats 导出统计）
+  import        校验并原子导入 UCI 配置文件 (--file <path>)
+  upstream-rules 生成主路由防绕过防火墙规则 (--platform openwrt_fw4|openwrt_fw3|routeros|pfsense|opnsense|unifi|generic)
+  simulate      非破坏性故障模拟 (none|health_fail|port_closed|fw_missing|exit_ip_change)
+  apply-safe    开启带超时自动回滚的限时确认窗口 (--timeout <sec>)
+  confirm       确认新配置正常，取消自动回滚
+  rollback      立即回滚至上一份安全配置快照（保持 Fail-Closed 保护）
+  teardown      完全移除防直连防火墙规则（危险操作，必须携带 --confirm-unprotected）
+  --help, -h    显示本帮助说明
+
+通用选项:
+  --json                以标准 JSON 格式输出
+  --device <id>         指定设备配置段名称（支持逗号分隔批量操作）
+  --group <id>          指定设备组配置段名称
+  --policy <id>         指定保护策略名称
+  --profile <id>        指定健康检测或出口策略配置组名称
+  --dry-run             仅渲染并校验规则，不实际修改内核防火墙
+  --validate            仅校验配置文件语法、严格模式约束与 IP 冲突
+  --category <CAT>      日志筛选类别 (SYSTEM|HEALTH|BREAKER|RECOVERY|EXIT_IP|FIREWALL|CONFIG|OPENCLASH)
+  --level <LVL>         日志筛选级别 (DEBUG|INFO|WARN|ERROR)
+  --limit <N>           日志输出条数上限 (默认 100)
+  --file <path>         导入/导出文件路径
+
+退出状态码:
+  0  正常 / 已保护 (HEALTHY)
+  2  命令行参数错误
+  3  配置校验错误
+  4  防火墙后端不支持或规则装载失败
+  5  关键管理 IP / 网关地址冲突
+  10 当前处于安全阻断 / 已熔断状态 (BLOCKED / MANUAL_BLOCKED)
+  11 当前处于性能劣化或警告状态 (DEGRADED)
+  12 插件未启用 (DISABLED)
+EOF
+}
+
+CMD="${1:---help}"
+[ "$#" -gt 0 ] && shift
+
+OPT_JSON=0
+OPT_DRY_RUN=0
+OPT_VALIDATE=0
+OPT_REDACT=0
+OPT_STATS=0
+OPT_CONFIRM_UNPROTECTED=0
+OPT_DEVICE=""
+OPT_GROUP=""
+OPT_POLICY=""
+OPT_PROFILE=""
+OPT_FILE=""
+OPT_PLATFORM="openwrt_fw4"
+OPT_CATEGORY="ALL"
+OPT_LEVEL="ALL"
+OPT_LIMIT="100"
+OPT_TIMEOUT="60"
+OPT_SIM_MODE=""
+
+while [ "$#" -gt 0 ]; do
+	case "$1" in
+		--json|-j)       OPT_JSON=1 ;;
+		--dry-run|-n)    OPT_DRY_RUN=1 ;;
+		--validate)      OPT_VALIDATE=1 ;;
+		--redact)        OPT_REDACT=1 ;;
+		--stats)         OPT_STATS=1 ;;
+		--confirm-unprotected) OPT_CONFIRM_UNPROTECTED=1 ;;
+		--device|-d)     shift; OPT_DEVICE="${1:-}" ;;
+		--group|-g)      shift; OPT_GROUP="${1:-}" ;;
+		--policy|-p)     shift; OPT_POLICY="${1:-}" ;;
+		--profile)       shift; OPT_PROFILE="${1:-}" ;;
+		--file|-f)       shift; OPT_FILE="${1:-}" ;;
+		--platform)      shift; OPT_PLATFORM="${1:-openwrt_fw4}" ;;
+		--category)      shift; OPT_CATEGORY="${1:-ALL}" ;;
+		--level)         shift; OPT_LEVEL="${1:-ALL}" ;;
+		--limit)         shift; OPT_LIMIT="${1:-100}" ;;
+		--timeout)       shift; OPT_TIMEOUT="${1:-60}" ;;
+		--help|-h)       ocks_cli_usage; exit 0 ;;
+		*)
+			if [ "$CMD" = "import" ] && [ -z "$OPT_FILE" ]; then
+				OPT_FILE="$1"
+			elif [ "$CMD" = "simulate" ] && [ -z "$OPT_SIM_MODE" ]; then
+				OPT_SIM_MODE="$1"
+			else
+				printf '未知参数: %s\n' "$1" >&2
+				exit "$OCKS_EXIT_INVALID_ARGS"
+			fi
+			;;
+	esac
+	shift
+done
+
+# Helper for comma-separated batch device operations
+_ocks_batch_set_manual_block() {
+	_target_list="$1"
+	_val="$2"
+	_old_ifs="$IFS"
+	IFS=','
+	# shellcheck disable=SC2086
+	set -- $_target_list
+	IFS="$_old_ifs"
+	for _id in "$@"; do
+		ocks_valid_id "$_id" || return "$OCKS_EXIT_INVALID_ARGS"
+		ocks_uci_set openclash-killswitch "$_id" manual_block "$_val" || return "$OCKS_EXIT_CONFIG_ERROR"
+	done
+	ocks_uci_commit openclash-killswitch
+}
+
+case "$CMD" in
+	--help|-h|help)
+		ocks_cli_usage
+		exit 0
+		;;
+
+	status)
+		ocks_fsm_load
+		ocks_fsm_write_state_json
+		if [ "$OPT_JSON" -eq 1 ]; then
+			cat "$OCKS_STATE_FILE"
+		else
+			printf '=== OpenClash Kill Switch 状态摘要 ===\n'
+			printf '综合保护状态 : %s (%s)\n' \
+				"$(sed -nE 's/.*"ui_status_label":[[:space:]]*"([^"]*)".*/\1/p' "$OCKS_STATE_FILE")" \
+				"$FSM_STATE"
+			printf '第一层防直连 : %s\n' "$( [ "$FSM_STATE" != "DISABLED" ] && echo "生效中 (Permanent Layer 1)" || echo "未启用" )"
+			printf '第二层熔断器 : %s\n' "$( [ "$FSM_DYN_BLOCKED" = "1" ] && echo "已闭合阻断 (Circuit Open)" || echo "已放行代理 (Healthy)" )"
+			printf '防火墙后端   : %s (完整性: %s)\n' \
+				"$(ocks_detect_firewall_backend)" \
+				"$( ocks_fw_verify_integrity && echo "正常" || echo "异常" )"
+			printf '网络拓扑模式 : %s (旁路评估: %s)\n' \
+				"$(ocks_detect_topology)" "$(ocks_assess_bypass_protection_state)"
+			printf '最近熔断原因 : %s\n' "${FSM_LAST_BLOCK_REASON:-无}"
+			printf '今日熔断统计 : %s 次 / 累计阻断 %s 秒\n' "${FSM_TODAY_BLOCKS:-0}" "${FSM_TODAY_BLOCKED_SEC:-0}"
+		fi
+		case "$FSM_STATE" in
+			HEALTHY)                  exit "$OCKS_EXIT_OK" ;;
+			DISABLED)                 exit "$OCKS_EXIT_DISABLED" ;;
+			DEGRADED)                 exit "$OCKS_EXIT_DEGRADED" ;;
+			BLOCKED|MANUAL_BLOCKED|RECOVERING|INITIALIZING) exit "$OCKS_EXIT_BLOCKED" ;;
+			ERROR|*)                  exit "$OCKS_EXIT_CONFIG_ERROR" ;;
+		esac
+		;;
+
+	boot-guard|firewall-sync)
+		[ "$(ocks_uci_get openclash-killswitch global enabled "1")" = "1" ] || exit 0
+		ocks_fsm_load
+		_dyn="${FSM_DYN_BLOCKED:-1}"
+		if [ "$CMD" = "boot-guard" ] && [ "$(ocks_uci_get openclash-killswitch global boot_block "1")" = "1" ]; then
+			_dyn=1
+			FSM_STATE="INITIALIZING"
+			FSM_DYN_BLOCKED=1
+		fi
+		ocks_fw_apply_all "$_dyn" "$OPT_DRY_RUN"
+		_rc=$?
+		ocks_fsm_save
+		exit "$_rc"
+		;;
+
+	daemon)
+		ocks_daemon_run
+		exit $?
+		;;
+
+	start)
+		ocks_config_migrate >/dev/null 2>&1 || true
+		if ! ocks_config_validate; then
+			exit $?
+		fi
+		ocks_uci_set openclash-killswitch global enabled "1"
+		ocks_uci_commit openclash-killswitch
+		if [ "$OPT_DRY_RUN" -eq 1 ]; then
+			ocks_fw_apply_all 1 1
+			exit $?
+		fi
+		ocks_fw_apply_all "$(ocks_uci_get openclash-killswitch global boot_block "1")" 0 || exit $?
+		if [ -z "$OCKS_ROOT" ] && [ -x /etc/init.d/openclash-killswitch ]; then
+			/etc/init.d/openclash-killswitch start
+		fi
+		[ "$OPT_JSON" -eq 1 ] && printf '{"ok":true,"action":"start"}\n' || printf 'OpenClash Kill Switch 已启动并建立双层防泄漏保护。\n'
+		exit 0
+		;;
+
+	stop)
+		# Stop daemon ONLY; keep Layer 1 permanent protection intact!
+		if [ -z "$OCKS_ROOT" ] && [ -x /etc/init.d/openclash-killswitch ]; then
+			/etc/init.d/openclash-killswitch stop
+		elif [ -f "$OCKS_PID_FILE" ]; then
+			_dpid="$(cat "$OCKS_PID_FILE" 2>/dev/null || true)"
+			[ -n "$_dpid" ] && kill -TERM "$_dpid" 2>/dev/null || true
+		fi
+		ocks_log_warn "SYSTEM" "已通过 CLI 停止后台守护进程；永久防直连保护层 (Layer 1) 仍保持生效（如需完全解除保护请使用 teardown --confirm-unprotected）"
+		if [ "$OPT_JSON" -eq 1 ]; then
+			printf '{"ok":true,"action":"stop","layer1_retained":true,"notice":"守护进程已停止，永久防直连保护层继续生效"}\n'
+		else
+			printf '守护进程已停止。安全提示：永久防直连保护层 (Layer 1) 仍保留在防火墙中防止直连泄漏。\n如需完全移除保护规则，请显式执行: openclash-killswitch teardown --confirm-unprotected\n'
+		fi
+		exit 0
+		;;
+
+	teardown)
+		if [ "$OPT_CONFIRM_UNPROTECTED" -ne 1 ]; then
+			printf '拒绝执行：完全关闭防直连保护会使受保护终端暴露于直连风险！如确认操作，请附带 --confirm-unprotected 参数。\n' >&2
+			exit "$OCKS_EXIT_INVALID_ARGS"
+		fi
+		ocks_uci_set openclash-killswitch global enabled "0"
+		ocks_uci_commit openclash-killswitch
+		if [ -z "$OCKS_ROOT" ] && [ -x /etc/init.d/openclash-killswitch ]; then
+			/etc/init.d/openclash-killswitch stop >/dev/null 2>&1 || true
+		fi
+		ocks_fw_teardown_all
+		ocks_fsm_load
+		FSM_STATE="DISABLED"
+		FSM_DYN_BLOCKED=0
+		ocks_fsm_save
+		[ "$OPT_JSON" -eq 1 ] && printf '{"ok":true,"state":"DISABLED","unprotected":true}\n' || printf '警告：已完全解除 OpenClash Kill Switch 防火墙保护规则。\n'
+		exit 0
+		;;
+
+	block)
+		if [ "$OPT_DRY_RUN" -eq 1 ]; then
+			ocks_fw_apply_all 1 1
+			exit $?
+		fi
+		if [ -n "$OPT_DEVICE" ]; then
+			_ocks_batch_set_manual_block "$OPT_DEVICE" "1" || exit $?
+			ocks_fsm_load
+			ocks_fw_apply_all "${FSM_DYN_BLOCKED:-0}" 0 || exit $?
+			ocks_fsm_save
+			ocks_log_warn "DEVICE" "已手动熔断指定设备: ${OPT_DEVICE}" "$OPT_DEVICE"
+			[ "$OPT_JSON" -eq 1 ] && printf '{"ok":true,"scope":"device","target":"%s","blocked":true}\n' "$(ocks_json_escape "$OPT_DEVICE")" || printf '已对设备 [%s] 启用手动熔断。\n' "$OPT_DEVICE"
+		elif [ -n "$OPT_GROUP" ]; then
+			_ocks_batch_set_manual_block "$OPT_GROUP" "1" || exit $?
+			ocks_fsm_load
+			ocks_fw_apply_all "${FSM_DYN_BLOCKED:-0}" 0 || exit $?
+			ocks_fsm_save
+			ocks_log_warn "DEVICE" "已手动熔断指定设备组: ${OPT_GROUP}" "$OPT_GROUP"
+			[ "$OPT_JSON" -eq 1 ] && printf '{"ok":true,"scope":"group","target":"%s","blocked":true}\n' "$(ocks_json_escape "$OPT_GROUP")" || printf '已对设备组 [%s] 启用整体手动熔断。\n' "$OPT_GROUP"
+		else
+			ocks_fsm_manual_block "CLI 手动触发全局熔断"
+			[ "$OPT_JSON" -eq 1 ] && printf '{"ok":true,"scope":"global","state":"MANUAL_BLOCKED"}\n' || printf '已触发全局紧急手动熔断 (MANUAL_BLOCKED)，所有受保护终端外部流量已阻断。\n'
+		fi
+		exit 0
+		;;
+
+	unblock)
+		if [ -n "$OPT_DEVICE" ]; then
+			_ocks_batch_set_manual_block "$OPT_DEVICE" "0" || exit $?
+			ocks_fsm_load
+			ocks_fw_apply_all "${FSM_DYN_BLOCKED:-0}" 0 || exit $?
+			ocks_fsm_save
+			ocks_log_info "DEVICE" "已解除指定设备手动熔断: ${OPT_DEVICE}（永久防直连层保持生效）" "$OPT_DEVICE"
+			[ "$OPT_JSON" -eq 1 ] && printf '{"ok":true,"scope":"device","target":"%s","blocked":false}\n' "$(ocks_json_escape "$OPT_DEVICE")" || printf '已解除设备 [%s] 的手动熔断（防直连基础保护保持生效）。\n' "$OPT_DEVICE"
+			exit 0
+		elif [ -n "$OPT_GROUP" ]; then
+			_ocks_batch_set_manual_block "$OPT_GROUP" "0" || exit $?
+			ocks_fsm_load
+			ocks_fw_apply_all "${FSM_DYN_BLOCKED:-0}" 0 || exit $?
+			ocks_fsm_save
+			[ "$OPT_JSON" -eq 1 ] && printf '{"ok":true,"scope":"group","target":"%s","blocked":false}\n' "$(ocks_json_escape "$OPT_GROUP")" || printf '已解除设备组 [%s] 的手动熔断。\n' "$OPT_GROUP"
+			exit 0
+		fi
+		if ocks_fsm_manual_unblock; then
+			[ "$OPT_JSON" -eq 1 ] && cat "$OCKS_STATE_FILE" || printf '健康及出口校验通过，已安全解除动态熔断 (HEALTHY，第一层防直连持续生效)。\n'
+			exit 0
+		else
+			[ "$OPT_JSON" -eq 1 ] && cat "$OCKS_STATE_FILE" || printf '解除手动熔断请求已受理，但当前代理或防火墙校验未通过，系统继续保持安全阻断 (BLOCKED)！\n' >&2
+			exit "$OCKS_EXIT_BLOCKED"
+		fi
+		;;
+
+	check)
+		if [ "$OPT_VALIDATE" -eq 1 ]; then
+			_msg="$(ocks_config_validate 2>&1)"
+			_rc=$?
+			if [ "$OPT_JSON" -eq 1 ]; then
+				printf '{"valid":%s,"code":%d,"message":"%s"}\n' \
+					"$( [ "$_rc" -eq 0 ] && echo true || echo false )" "$_rc" "$(ocks_json_escape "$_msg")"
+			else
+				[ -n "$_msg" ] && printf '%s\n' "$_msg" || printf '配置校验通过。\n'
+			fi
+			exit "$_rc"
+		fi
+		if [ -n "$OPT_PROFILE" ]; then
+			_res="$(ocks_health_run_profile "$OPT_PROFILE" || true)"
+			_ok="$(printf '%s\n' "$_res" | awk -F= '$1=="healthy"{print $2}')"
+			if [ "$OPT_JSON" -eq 1 ]; then
+				_det="$(cat "${OCKS_RUN_DIR}/last_health_details.json" 2>/dev/null || echo '[]')"
+				printf '{"healthy":%s,"profile":"%s","details":%s}\n' \
+					"$( [ "$_ok" = "1" ] && echo true || echo false )" "$(ocks_json_escape "$OPT_PROFILE")" "$_det"
+			else
+				printf '%s\n' "$_res"
+			fi
+			[ "$_ok" = "1" ] && exit 0 || exit "$OCKS_EXIT_BLOCKED"
+		fi
+		ocks_fsm_step
+		_rc=$?
+		if [ "$OPT_JSON" -eq 1 ]; then
+			cat "$OCKS_STATE_FILE"
+		else
+			ocks_fsm_load
+			printf '检测完成: 状态=%s | 延迟=%sms | 原因=%s\n' "$FSM_STATE" "$FSM_LAST_LATENCY_MS" "${FSM_LAST_BLOCK_REASON:-正常}"
+		fi
+		exit "$_rc"
+		;;
+
+	diagnose)
+		if [ "$OPT_JSON" -eq 1 ]; then
+			ocks_diagnostics_run "json"
+		else
+			ocks_diagnostics_run "text"
+		fi
+		exit 0
+		;;
+
+	reload)
+		ocks_config_validate || exit $?
+		ocks_fsm_load
+		ocks_fw_apply_all "${FSM_DYN_BLOCKED:-1}" "$OPT_DRY_RUN" || exit $?
+		if [ "$OPT_DRY_RUN" -eq 0 ] && [ -f "$OCKS_PID_FILE" ]; then
+			_dpid="$(cat "$OCKS_PID_FILE" 2>/dev/null || true)"
+			[ -n "$_dpid" ] && kill -HUP "$_dpid" 2>/dev/null || true
+		fi
+		[ "$OPT_JSON" -eq 1 ] && printf '{"ok":true,"action":"reload"}\n' || printf '配置与防火墙规则已原子重载完成。\n'
+		exit 0
+		;;
+
+	devices)
+		ocks_compile_targets >/dev/null 2>&1 || true
+		if [ "$OPT_JSON" -eq 1 ]; then
+			_disc="$(ocks_devices_discover_json)"
+			_cfg_devs="$(awk -F '\t' 'BEGIN{printf "[";f=1} NF>=5{if(!f)printf ","; gsub(/"/,"\\\"",$2); printf "{\"id\":\"%s\",\"name\":\"%s\",\"match_type\":\"%s\",\"target\":\"%s\",\"manual_block\":%s}",$1,$2,$3,$4,($5=="1"?"true":"false"); f=0} END{printf "]"}' "${OCKS_COMPILED_DIR}/active_devices.tsv" 2>/dev/null || echo '[]')"
+			printf '{"protected_devices":%s,"online_discovered":%s}\n' "$_cfg_devs" "$_disc"
+		else
+			printf '--- 当前生效的受保护设备 ---\n'
+			cat "${OCKS_COMPILED_DIR}/active_devices.tsv" 2>/dev/null || true
+			printf '\n--- 局域网在线发现设备 ---\n'
+			ocks_devices_discover_online
+		fi
+		exit 0
+		;;
+
+	rules)
+		if [ "$OPT_DRY_RUN" -eq 1 ]; then
+			ocks_fsm_load
+			ocks_fw_apply_all "${FSM_DYN_BLOCKED:-1}" 1
+			exit $?
+		fi
+		if [ "$OPT_JSON" -eq 1 ]; then
+			_cnt_json="$(ocks_fw_get_counters | awk -F '\t' 'BEGIN{printf "[";f=1} NF>=3{if(!f)printf ","; printf "{\"rule\":\"%s\",\"packets\":%s,\"bytes\":%s}",$1,$2,$3; f=0} END{printf "]"}')"
+			printf '{"backend":"%s","integrity_ok":%s,"counters":%s}\n' \
+				"$(ocks_detect_firewall_backend)" \
+				"$( ocks_fw_verify_integrity && echo true || echo false )" \
+				"${_cnt_json:-[]}"
+		else
+			ocks_fw_dump_rules
+			printf '\n--- 防火墙规则计数器 ---\n'
+			ocks_fw_get_counters
+		fi
+		exit 0
+		;;
+
+	logs)
+		ocks_logs_query "$OPT_CATEGORY" "$OPT_LEVEL" "$OPT_DEVICE" "$OPT_LIMIT" "$OPT_JSON"
+		exit 0
+		;;
+
+	stats)
+		if [ "$OPT_JSON" -eq 1 ]; then
+			ocks_stats_query_json
+		else
+			ocks_stats_export_csv
+		fi
+		exit 0
+		;;
+
+	export)
+		if [ "$OPT_STATS" -eq 1 ]; then
+			if [ "$OPT_JSON" -eq 1 ]; then
+				_out="$(ocks_stats_query_json)"
+			else
+				_out="$(ocks_stats_export_csv)"
+			fi
+		else
+			_out="$(ocks_config_export "$OPT_REDACT")" || exit "$OCKS_EXIT_CONFIG_ERROR"
+		fi
+		if [ -n "$OPT_FILE" ]; then
+			printf '%s\n' "$_out" > "$OPT_FILE"
+			chmod 0600 "$OPT_FILE" 2>/dev/null || true
+		else
+			printf '%s\n' "$_out"
+		fi
+		exit 0
+		;;
+
+	import)
+		ocks_config_import "$OPT_FILE" || exit $?
+		if [ "$OPT_DRY_RUN" -eq 0 ]; then
+			ocks_fsm_load
+			ocks_fw_apply_all "${FSM_DYN_BLOCKED:-1}" 0 || exit $?
+		fi
+		[ "$OPT_JSON" -eq 1 ] && printf '{"ok":true,"action":"import"}\n' || printf '配置导入并校验应用成功。\n'
+		exit 0
+		;;
+
+	upstream-rules)
+		ocks_generate_upstream_rules "$OPT_PLATFORM"
+		exit 0
+		;;
+
+	simulate)
+		ocks_sim_set "${OPT_SIM_MODE:-none}" || exit $?
+		[ "$OPT_JSON" -eq 1 ] && printf '{"ok":true,"simulation":"%s"}\n' "$(ocks_json_escape "${OPT_SIM_MODE:-none}")" || printf '故障模拟状态已更新为: %s\n' "${OPT_SIM_MODE:-none}"
+		exit 0
+		;;
+
+	whitelist-exit-ip)
+		if ocks_exit_ip_whitelist_current "${OPT_PROFILE:-default_exit}"; then
+			[ "$OPT_JSON" -eq 1 ] && printf '{"ok":true}\n' || printf '当前代理出口 IP 已加入白名单。\n'
+			exit 0
+		else
+			[ "$OPT_JSON" -eq 1 ] && printf '{"ok":false,"error":"no_exit_ip"}\n' || printf '获取当前代理出口 IP 失败。\n' >&2
+			exit 1
+		fi
+		;;
+
+	apply-safe)
+		ocks_config_validate || exit $?
+		ocks_config_begin_confirm_window "$OPT_TIMEOUT"
+		ocks_fsm_load
+		ocks_fw_apply_all "${FSM_DYN_BLOCKED:-1}" 0 || {
+			ocks_config_rollback ""
+			exit "$OCKS_EXIT_FIREWALL_ERROR"
+		}
+		[ "$OPT_JSON" -eq 1 ] && cat "$OCKS_PENDING_CONFIRM_FILE" || printf '已应用新配置并开启 %s 秒确认窗口，请执行 `openclash-killswitch confirm` 确认，否则到期自动回滚。\n' "$OPT_TIMEOUT"
+		exit 0
+		;;
+
+	confirm)
+		ocks_config_confirm
+		[ "$OPT_JSON" -eq 1 ] && printf '{"ok":true,"confirmed":true}\n' || printf '已确认当前配置。\n'
+		exit 0
+		;;
+
+	rollback)
+		ocks_config_rollback "$OPT_FILE" || exit 1
+		ocks_fsm_load
+		ocks_fw_apply_all "${FSM_DYN_BLOCKED:-1}" 0 || true
+		[ "$OPT_JSON" -eq 1 ] && printf '{"ok":true,"rolled_back":true}\n' || printf '已回滚至上一份安全配置快照。\n'
+		exit 0
+		;;
+
+	*)
+		printf '未知命令: %s (请使用 --help 查看支持命令)\n' "$CMD" >&2
+		exit "$OCKS_EXIT_INVALID_ARGS"
+		;;
+esac

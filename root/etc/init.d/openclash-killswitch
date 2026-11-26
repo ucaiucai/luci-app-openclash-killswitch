@@ -1,0 +1,55 @@
+#!/bin/sh /etc/rc.common
+# OpenClash Kill Switch - OpenWrt procd Service Script
+# START=18 ensures anti-leak rules load BEFORE firewall(19), network(20), and openclash(99)!
+
+START=18
+STOP=91
+USE_PROCD=1
+
+PROG="/usr/bin/openclash-killswitch"
+
+boot() {
+	# Establish Fail-Closed Layer 1 + Layer 2 protection immediately during early boot
+	"$PROG" boot-guard >/dev/null 2>&1 || true
+	start "$@"
+}
+
+start_service() {
+	local enabled
+	config_load "openclash-killswitch"
+	config_get_bool enabled "global" "enabled" "1"
+	[ "$enabled" -eq 0 ] && return 0
+
+	# Pre-apply base firewall rules synchronously before spawning monitor loop
+	"$PROG" boot-guard >/dev/null 2>&1 || true
+
+	procd_open_instance "daemon"
+	procd_set_param command "$PROG" daemon
+	procd_set_param respawn 3600 2 0
+	procd_set_param stdout 1
+	procd_set_param stderr 1
+	procd_set_param file /etc/config/openclash-killswitch
+	procd_close_instance
+}
+
+stop_service() {
+	# SECURITY INVARIANT: Stopping the monitor service MUST NOT delete Layer 1 anti-direct protection!
+	# Only explicit `openclash-killswitch teardown --confirm-unprotected` or enabled=0 removes Layer 1.
+	local enabled
+	config_load "openclash-killswitch"
+	config_get_bool enabled "global" "enabled" "1"
+	if [ "$enabled" -eq 0 ]; then
+		"$PROG" teardown --confirm-unprotected >/dev/null 2>&1 || true
+	else
+		logger -p daemon.warning -t "openclash-killswitch" \
+			"守护进程已停止；根据安全原则，永久防直连基础保护层 (Layer 1) 仍继续生效。" 2>/dev/null || true
+	fi
+}
+
+reload_service() {
+	procd_send_signal "openclash-killswitch" "daemon" HUP 2>/dev/null || start
+}
+
+service_triggers() {
+	procd_add_reload_trigger "openclash-killswitch" "openclash" "firewall" "network"
+}

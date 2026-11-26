@@ -360,9 +360,16 @@ ocks_valid_url() {
 	_u="${1:-}"
 	[ -n "$_u" ] && [ "${#_u}" -le 1024 ] || return 1
 	case "$_u" in
+		http://*|https://*) ;;
+		*) return 1 ;;
+	esac
+	case "$_u" in
 		*[\'\"\`\$\;\|\\\<\>[[:space:]]]*) return 1 ;;
 	esac
-	printf '%s' "$_u" | grep -Eq '^https?://[A-Za-z0-9._~:/?#\[\]@!$&()*+,;=%-]+$'
+	# Strip scheme and verify host/path characters portably (POSIX ERE: `]` first in bracket expression)
+	_rest="${_u#*://}"
+	[ -n "$_rest" ] || return 1
+	printf '%s' "$_rest" | grep -Eq '^[]A-Za-z0-9._~:/?#@!$&()*+,;=%[-]+$'
 }
 
 ocks_valid_safe_path() {
