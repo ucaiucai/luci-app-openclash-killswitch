@@ -1,0 +1,214 @@
+{
+  "schema_version": 1,
+  "security_notice": "应用域名模板仅用于辅助识别或配合 dnsmasq nftset/ipset 分流。受限于共享 CDN、动态 IP、DNS 缓存、内置 DoH、QUIC 与 TLS ECH，域名列表可能不完整，不能替代严格的设备级全流量防直连保护。",
+  "recommended_default": "all_internet",
+  "templates": [
+    {
+      "id": "all_internet",
+      "name": "全部互联网流量（推荐）",
+      "name_en": "All Internet Traffic (Recommended)",
+      "scope": "device_all_proxy",
+      "strict_safe": true,
+      "description": "强制指定受保护设备的全部非局域网互联网流量必须经过代理，严禁任何协议直连出站。",
+      "domains": [],
+      "domain_suffixes": [],
+      "cidrs_v4": ["0.0.0.0/0"],
+      "cidrs_v6": ["::/0"],
+      "ports": []
+    },
+    {
+      "id": "claude",
+      "name": "Claude",
+      "name_en": "Claude (Anthropic Web & API)",
+      "scope": "domain_app",
+      "strict_safe": false,
+      "description": "覆盖 Anthropic Claude 网页端、API 与静态资源常见域名及已知独立段（强烈建议叠加设备级全流量保护）。",
+      "domains": [
+        "claude.ai",
+        "anthropic.com",
+        "console.anthropic.com",
+        "api.anthropic.com",
+        "statsig.anthropic.com"
+      ],
+      "domain_suffixes": [
+        "claude.ai",
+        "anthropic.com",
+        "claudeusercontent.com"
+      ],
+      "cidrs_v4": ["160.79.104.0/23"],
+      "cidrs_v6": ["2607:6bc0::/48"],
+      "ports": [80, 443]
+    },
+    {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "name_en": "Claude Code CLI & SDK",
+      "scope": "domain_app",
+      "strict_safe": false,
+      "description": "覆盖 Claude Code CLI 登录鉴权、模型推理 API、遥测与包更新相关域名（建议开发机启用设备级全流量保护）。",
+      "domains": [
+        "api.anthropic.com",
+        "console.anthropic.com",
+        "claude.ai",
+        "statsig.anthropic.com",
+        "sentry.io"
+      ],
+      "domain_suffixes": [
+        "anthropic.com",
+        "claude.ai",
+        "claudeusercontent.com"
+      ],
+      "cidrs_v4": ["160.79.104.0/23"],
+      "cidrs_v6": ["2607:6bc0::/48"],
+      "ports": [80, 443]
+    },
+    {
+      "id": "chatgpt",
+      "name": "ChatGPT",
+      "name_en": "ChatGPT & OpenAI",
+      "scope": "domain_app",
+      "strict_safe": false,
+      "description": "覆盖 ChatGPT 网页/客户端、OpenAI API 及鉴权 CDN 常见域名。",
+      "domains": [
+        "chatgpt.com",
+        "chat.openai.com",
+        "api.openai.com",
+        "auth.openai.com",
+        "platform.openai.com"
+      ],
+      "domain_suffixes": [
+        "chatgpt.com",
+        "openai.com",
+        "oaistatic.com",
+        "oaiusercontent.com"
+      ],
+      "cidrs_v4": [],
+      "cidrs_v6": [],
+      "ports": [80, 443]
+    },
+    {
+      "id": "codex",
+      "name": "Codex",
+      "name_en": "OpenAI Codex CLI & Cloud",
+      "scope": "domain_app",
+      "strict_safe": false,
+      "description": "覆盖 OpenAI Codex CLI / API 鉴权与推理接口域名。",
+      "domains": [
+        "api.openai.com",
+        "auth.openai.com",
+        "chatgpt.com",
+        "platform.openai.com"
+      ],
+      "domain_suffixes": [
+        "openai.com",
+        "chatgpt.com",
+        "oaistatic.com",
+        "oaiusercontent.com"
+      ],
+      "cidrs_v4": [],
+      "cidrs_v6": [],
+      "ports": [80, 443]
+    },
+    {
+      "id": "cursor",
+      "name": "Cursor",
+      "name_en": "Cursor AI IDE",
+      "scope": "domain_app",
+      "strict_safe": false,
+      "description": "覆盖 Cursor 编辑器后端补全、Agent 接口与鉴权域名。",
+      "domains": [
+        "cursor.com",
+        "cursor.sh",
+        "api2.cursor.sh",
+        "api3.cursor.sh",
+        "repo42.cursor.sh"
+      ],
+      "domain_suffixes": [
+        "cursor.com",
+        "cursor.sh",
+        "cursorapi.com",
+        "cursor-cdn.com"
+      ],
+      "cidrs_v4": [],
+      "cidrs_v6": [],
+      "ports": [80, 443]
+    },
+    {
+      "id": "gemini",
+      "name": "Gemini",
+      "name_en": "Google Gemini & AI Studio",
+      "scope": "domain_app",
+      "strict_safe": false,
+      "description": "覆盖 Google Gemini、AI Studio 与 Generative Language API 相关域名。",
+      "domains": [
+        "gemini.google.com",
+        "aistudio.google.com",
+        "generativelanguage.googleapis.com",
+        "makersuite.google.com",
+        "alkalimakersuite-pa.clients6.google.com"
+      ],
+      "domain_suffixes": [
+        "gemini.google.com",
+        "aistudio.google.com",
+        "generativelanguage.googleapis.com",
+        "proactivebackend-pa.googleapis.com"
+      ],
+      "cidrs_v4": [],
+      "cidrs_v6": [],
+      "ports": [80, 443]
+    },
+    {
+      "id": "general_ai",
+      "name": "通用 AI 服务",
+      "name_en": "General AI Services Bundle",
+      "scope": "domain_app",
+      "strict_safe": false,
+      "description": "聚合 Claude、OpenAI、Cursor、Gemini、Perplexity、Groq、Mistral、HuggingFace 等主流 AI 服务域名。",
+      "domains": [
+        "claude.ai",
+        "api.anthropic.com",
+        "chatgpt.com",
+        "api.openai.com",
+        "gemini.google.com",
+        "generativelanguage.googleapis.com",
+        "cursor.com",
+        "perplexity.ai",
+        "api.groq.com",
+        "chat.mistral.ai",
+        "huggingface.co"
+      ],
+      "domain_suffixes": [
+        "claude.ai",
+        "anthropic.com",
+        "claudeusercontent.com",
+        "chatgpt.com",
+        "openai.com",
+        "oaistatic.com",
+        "oaiusercontent.com",
+        "cursor.com",
+        "cursor.sh",
+        "cursorapi.com",
+        "perplexity.ai",
+        "groq.com",
+        "mistral.ai",
+        "huggingface.co"
+      ],
+      "cidrs_v4": ["160.79.104.0/23"],
+      "cidrs_v6": ["2607:6bc0::/48"],
+      "ports": [80, 443]
+    },
+    {
+      "id": "custom_app",
+      "name": "自定义应用",
+      "name_en": "Custom Application",
+      "scope": "domain_app",
+      "strict_safe": false,
+      "description": "用户自定义域名、后缀、目标 IP/CIDR 与端口组合模板。",
+      "domains": [],
+      "domain_suffixes": [],
+      "cidrs_v4": [],
+      "cidrs_v6": [],
+      "ports": []
+    }
+  ]
+}
