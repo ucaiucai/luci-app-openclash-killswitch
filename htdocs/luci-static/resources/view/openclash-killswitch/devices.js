@@ -65,6 +65,59 @@ return view.extend({
 			}
 		});
 
+		var refreshBtn = E('button', {
+			'class': 'btn cbi-button cbi-button-action',
+			'click': ui.createHandlerFn(this, function() {
+				return api.discoverDevices().then(function(fresh) {
+					online = Array.isArray(fresh && fresh.online_discovered) ? fresh.online_discovered : [];
+					selected = {};
+					while (tbody.firstChild) tbody.removeChild(tbody.firstChild);
+					renderRows(searchInput.value).forEach(function(r) { tbody.appendChild(r); });
+					ui.addNotification(null, E('p', _('已刷新局域网在线设备列表（共 ') + online.length + _(' 台）')), 'info');
+				});
+			})
+		}, [_('刷新在线设备')]);
+
+		var quickIpInput = E('input', {
+			'type': 'text',
+			'class': 'cbi-input-text',
+			'placeholder': _('手动输入 IP / CIDR / MAC（如 192.168.10.7）'),
+			'style': 'max-width:280px;'
+		});
+
+		var quickAddBtn = E('button', {
+			'class': 'btn cbi-button cbi-button-positive',
+			'click': function() {
+				var target = (quickIpInput.value || '').trim();
+				if (!target) {
+					ui.addNotification(null, E('p', _('请输入要保护的 IP 地址、CIDR 网段或 MAC 地址。')), 'warning');
+					return;
+				}
+				var mtype = 'ipv4';
+				if (/^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$/.test(target)) mtype = 'mac';
+				else if (target.indexOf(':') !== -1) mtype = (target.indexOf('/') !== -1) ? 'ipv6_prefix' : 'ipv6';
+				else if (target.indexOf('/') !== -1) mtype = 'ipv4_cidr';
+				else if (target.indexOf('-') !== -1) mtype = 'ipv4_range';
+				var sid = 'dev_' + target.replace(/[^A-Za-z0-9]/g, '_');
+				if (!uci.get('openclash-killswitch', sid)) {
+					uci.add('openclash-killswitch', 'device', sid);
+				}
+				uci.set('openclash-killswitch', sid, 'enabled', '1');
+				uci.set('openclash-killswitch', sid, 'name', target);
+				uci.set('openclash-killswitch', sid, 'match_type', mtype);
+				uci.set('openclash-killswitch', sid, 'target', target);
+				uci.set('openclash-killswitch', sid, 'priority', '100');
+				uci.set('openclash-killswitch', sid, 'ipv4_protect', 'inherit');
+				uci.set('openclash-killswitch', sid, 'ipv6_protect', 'inherit');
+				uci.set('openclash-killswitch', sid, 'direct_internet', '0');
+				uci.set('openclash-killswitch', sid, 'manual_block', '0');
+				uci.save().then(function() {
+					ui.addNotification(null, E('p', _('已添加受保护设备 ') + target + _('，请点击页面底部“保存并应用”生效。')), 'info');
+					window.location.reload();
+				});
+			}
+		}, [_('快速添加该地址')]);
+
 		var batchAddBtn = E('button', {
 			'class': 'btn cbi-button cbi-button-add',
 			'click': function() {
@@ -100,9 +153,10 @@ return view.extend({
 		return E('div', { 'class': 'cbi-section' }, [
 			E('h3', {}, [_('局域网在线终端发现（DHCP 租约 + 邻居表 + 静态绑定）')]),
 			E('div', { 'class': 'ocks-banner', 'style': 'margin-bottom:10px;' }, [
-				_('优先级与寻址提示：1) 规则重叠时优先级数值越小越优先，且设备显式手动熔断最高优先；2) 移动设备开启 Wi-Fi 随机 MAC 会导致按 MAC 匹配失效，建议为其配置 DHCP 静态租约或按固定 IP/VLAN 保护；3) 跨三层路由网段无法获取原始终端二层 MAC；4) 开启 IPv6 临时隐私地址时请使用 /64 前缀或接口级保护。')
+				_('优先级与寻址提示：1) 规则重叠时优先级数值越小越优先，且设备显式手动熔断最高优先；2) 旁路由关闭 DHCP 时仅能发现在 ARP 邻居表中通信过的终端，未出现的新设备可直接用下方“快速添加”或点表格“添加”手工录入；3) 跨三层路由网段无法获取原始终端二层 MAC；4) 开启 IPv6 临时隐私地址时请使用 /64 前缀或接口级保护。')
 			]),
-			E('div', { 'class': 'ocks-btn-row', 'style': 'margin-bottom:10px;' }, [searchInput, batchAddBtn]),
+			E('div', { 'class': 'ocks-btn-row', 'style': 'margin-bottom:10px;' }, [searchInput, refreshBtn, batchAddBtn]),
+			E('div', { 'class': 'ocks-btn-row', 'style': 'margin-bottom:10px;' }, [quickIpInput, quickAddBtn]),
 			E('table', { 'class': 'table cbi-section-table' }, [
 				E('thead', {}, [
 					E('tr', { 'class': 'tr table-titles' }, [
@@ -129,7 +183,7 @@ return view.extend({
 		/* ==================== 1. 受保护设备列表 ==================== */
 		s = m.section(form.GridSection, 'device', _('受保护终端规则列表'));
 		s.addremove = true;
-		s.anonymous = false;
+		s.anonymous = true;
 		s.sortable = false;
 
 		s.tab('basic', _('基础匹配'));
