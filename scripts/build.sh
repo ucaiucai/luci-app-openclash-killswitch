@@ -70,7 +70,9 @@ cat > "${CTRL_DIR}/preinst" <<'EOF'
 #!/bin/sh
 if [ -z "${IPKG_INSTROOT:-}" ] && [ -f /etc/config/openclash-killswitch ]; then
 	mkdir -p /etc/openclash-killswitch/backups
-	cp -f /etc/config/openclash-killswitch /etc/openclash-killswitch/backups/pre_upgrade.uci 2>/dev/null || true
+	if [ ! -f /etc/openclash-killswitch/backups/pre_upgrade.uci ] || grep -Eq "option[[:space:]]+enabled[[:space:]]+['\"]?1['\"]?" /etc/config/openclash-killswitch 2>/dev/null; then
+		cp -f /etc/config/openclash-killswitch /etc/openclash-killswitch/backups/pre_upgrade.uci 2>/dev/null || true
+	fi
 fi
 exit 0
 EOF
@@ -89,7 +91,7 @@ EOF
 
 cat > "${CTRL_DIR}/prerm" <<'EOF'
 #!/bin/sh
-if [ -z "${IPKG_INSTROOT:-}" ]; then
+if [ -z "${IPKG_INSTROOT:-}" ] && [ "${1:-}" != "upgrade" ]; then
 	echo "WARNING: Uninstalling luci-app-openclash-killswitch removes Fail-Closed anti-leak protection!" >&2
 	[ -x /etc/init.d/openclash-killswitch ] && /etc/init.d/openclash-killswitch stop 2>/dev/null || true
 	[ -x /usr/bin/openclash-killswitch ] && /usr/bin/openclash-killswitch teardown --confirm-unprotected >/dev/null 2>&1 || true

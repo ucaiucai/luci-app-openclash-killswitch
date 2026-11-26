@@ -5,6 +5,12 @@
 - `MINOR`：向后兼容的新增防火墙后端特性、检测协议、通知渠道或 LuCI 页面。
 - `PATCH`：安全加固、缺陷修复与性能优化。
 
+## [1.0.0-r4] - 2026-11-26
+
+### Fixed
+- **BUG-016**：自动兼容 OpenClash SOCKS5/HTTP(S) 代理认证（读取 UCI `config authentication` 与运行态 YAML `authentication:`，在健康探测与出口 IP 查询时携带 `--proxy-user`，解决开启代理认证时返回 `HTTP 407` 误熔断问题；凭据不输出至日志或 RPC）。
+- **BUG-017**：修复 `opkg` 覆盖升级时 `prerm` 误触发 `teardown` 将 `enabled` 置 `0` 导致升级后服务停在 `INITIALIZING` 且防火墙规则缺失的问题；升级后自动保留启用状态并重启守护进程。
+
 ## [1.0.0-r3] - 2026-11-26
 
 ### Fixed

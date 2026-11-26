@@ -121,6 +121,7 @@ ocks_proxy_http_probe() {
 	_timeout="${3:-2}"
 	_tls_verify="${4:-1}"
 	_ca_bundle="${5:-}"
+	_proxy_auth="${6:-}"
 
 	if [ -f "$OCKS_SIM_FILE" ] && grep -q '^sim_health_fail=1$' "$OCKS_SIM_FILE" 2>/dev/null; then
 		printf '000\t0\tSIMULATED_FAILURE\n'
@@ -143,6 +144,9 @@ ocks_proxy_http_probe() {
 	_body_tmp="${OCKS_RUN_DIR}/probe_body.$$"
 	_err_tmp="${OCKS_RUN_DIR}/probe_err.$$"
 	set -- -sS --proxy "$_proxy_uri" -m "$_timeout" --connect-timeout "$_timeout" -o "$_body_tmp" -w '%{http_code}\t%{time_total}'
+	if [ -n "$_proxy_auth" ]; then
+		set -- "$@" --proxy-user "$_proxy_auth"
+	fi
 	if [ "$_tls_verify" = "0" ] && [ "$(ocks_uci_get openclash-killswitch global mode "strict")" != "strict" ]; then
 		set -- "$@" -k
 	elif [ -n "$_ca_bundle" ] && [ -f "$_ca_bundle" ]; then
@@ -217,9 +221,14 @@ ocks_check_exit_ip() {
 		_cur_ip4="$_prev_ip4"
 		_cur_ip6="$_prev_ip6"
 	elif [ -z "$_cur_ip4" ] && command -v curl >/dev/null 2>&1; then
+		_ex_auth="$(ocks_oc_get_proxy_auth || true)"
 		for _u4 in $(ocks_uci_get_list openclash-killswitch "$_profile" ip_check_urls); do
 			ocks_valid_url "$_u4" || continue
-			_cand4="$(curl -4 -fsS --proxy "$_proxy_uri" -m 3 --connect-timeout 2 "$_u4" 2>/dev/null | tr -d '[:space:]')"
+			if [ -n "$_ex_auth" ]; then
+				_cand4="$(curl -4 -fsS --proxy "$_proxy_uri" --proxy-user "$_ex_auth" -m 3 --connect-timeout 2 "$_u4" 2>/dev/null | tr -d '[:space:]')"
+			else
+				_cand4="$(curl -4 -fsS --proxy "$_proxy_uri" -m 3 --connect-timeout 2 "$_u4" 2>/dev/null | tr -d '[:space:]')"
+			fi
 			if ocks_valid_ipv4 "$_cand4"; then
 				_cur_ip4="$_cand4"
 				break
@@ -229,7 +238,11 @@ ocks_check_exit_ip() {
 		   [ "$(ocks_uci_get openclash config ipv6_enable "0")" = "1" ]; then
 			for _u6 in $(ocks_uci_get_list openclash-killswitch "$_profile" ip6_check_urls); do
 				ocks_valid_url "$_u6" || continue
-				_cand6="$(curl -6 -fsS --proxy "$_proxy_uri" -m 3 --connect-timeout 2 "$_u6" 2>/dev/null | tr -d '[:space:]')"
+				if [ -n "$_ex_auth" ]; then
+					_cand6="$(curl -6 -fsS --proxy "$_proxy_uri" --proxy-user "$_ex_auth" -m 3 --connect-timeout 2 "$_u6" 2>/dev/null | tr -d '[:space:]')"
+				else
+					_cand6="$(curl -6 -fsS --proxy "$_proxy_uri" -m 3 --connect-timeout 2 "$_u6" 2>/dev/null | tr -d '[:space:]')"
+				fi
 				if ocks_valid_ipv6 "$_cand6"; then
 					_cur_ip6="$_cand6"
 					break
@@ -415,13 +428,14 @@ _ocks_run_single_method() {
 			fi
 			;;
 		socks5_connect|socks5_https|https_request|target_reach)
+			_p_auth="$(ocks_oc_get_proxy_auth || true)"
 			_p_uri="$(ocks_resolve_proxy_uri "$_socks_port" "$_mixed_port" "$_http_port")"
-			_out="$(ocks_proxy_http_probe "$_p_uri" "$_purl" "$_timeout" "$_tls_v" "$_ca" || true)"
+			_out="$(ocks_proxy_http_probe "$_p_uri" "$_purl" "$_timeout" "$_tls_v" "$_ca" "$_p_auth" || true)"
 			_code="$(printf '%s' "$_out" | awk -F '\t' '{print $1}')"
 			_lat="$(printf '%s' "$_out" | awk -F '\t' '{print $2}')"
 			_body="$(printf '%s' "$_out" | awk -F '\t' '{print $3}')"
 			if [ "$_code" = "000" ] && [ -n "$_burl" ] && [ "$_burl" != "$_purl" ]; then
-				_out="$(ocks_proxy_http_probe "$_p_uri" "$_burl" "$_timeout" "$_tls_v" "$_ca" || true)"
+				_out="$(ocks_proxy_http_probe "$_p_uri" "$_burl" "$_timeout" "$_tls_v" "$_ca" "$_p_auth" || true)"
 				_code="$(printf '%s' "$_out" | awk -F '\t' '{print $1}')"
 				_lat="$(printf '%s' "$_out" | awk -F '\t' '{print $2}')"
 				_body="$(printf '%s' "$_out" | awk -F '\t' '{print $3}')"
@@ -430,14 +444,14 @@ _ocks_run_single_method() {
 			if [ "$_code" = "000" ] && ocks_valid_port "$_mixed_port" && ocks_check_local_tcp_port "$_mixed_port"; then
 				if [ "$_p_uri" != "socks5h://127.0.0.1:${_mixed_port}" ]; then
 					_p_uri="socks5h://127.0.0.1:${_mixed_port}"
-					_out="$(ocks_proxy_http_probe "$_p_uri" "$_purl" "$_timeout" "$_tls_v" "$_ca" || true)"
+					_out="$(ocks_proxy_http_probe "$_p_uri" "$_purl" "$_timeout" "$_tls_v" "$_ca" "$_p_auth" || true)"
 					_code="$(printf '%s' "$_out" | awk -F '\t' '{print $1}')"
 					_lat="$(printf '%s' "$_out" | awk -F '\t' '{print $2}')"
 					_body="$(printf '%s' "$_out" | awk -F '\t' '{print $3}')"
 				fi
 				if [ "$_code" = "000" ]; then
 					_p_uri="http://127.0.0.1:${_mixed_port}"
-					_out="$(ocks_proxy_http_probe "$_p_uri" "$_purl" "$_timeout" "$_tls_v" "$_ca" || true)"
+					_out="$(ocks_proxy_http_probe "$_p_uri" "$_purl" "$_timeout" "$_tls_v" "$_ca" "$_p_auth" || true)"
 					_code="$(printf '%s' "$_out" | awk -F '\t' '{print $1}')"
 					_lat="$(printf '%s' "$_out" | awk -F '\t' '{print $2}')"
 					_body="$(printf '%s' "$_out" | awk -F '\t' '{print $3}')"
@@ -456,9 +470,10 @@ _ocks_run_single_method() {
 			fi
 			;;
 		http_proxy)
+			_p_auth="$(ocks_oc_get_proxy_auth || true)"
 			_hp="$_mixed_port"
 			ocks_valid_port "$_hp" || _hp="$_http_port"
-			_out="$(ocks_proxy_http_probe "http://127.0.0.1:${_hp}" "$_purl" "$_timeout" "$_tls_v" "$_ca" || true)"
+			_out="$(ocks_proxy_http_probe "http://127.0.0.1:${_hp}" "$_purl" "$_timeout" "$_tls_v" "$_ca" "$_p_auth" || true)"
 			_code="$(printf '%s' "$_out" | awk -F '\t' '{print $1}')"
 			_lat="$(printf '%s' "$_out" | awk -F '\t' '{print $2}')"
 			if [ "$_code" != "000" ] && { [ -z "$_exp_code" ] || [ "$_code" = "$_exp_code" ]; }; then

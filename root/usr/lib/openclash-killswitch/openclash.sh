@@ -143,6 +143,57 @@ ocks_oc_get_env() {
 		"$_fakeip_v4" "$_fakeip_v6"
 }
 
+# Read first active OpenClash SOCKS5/HTTP proxy credential ("username:password") if authentication is enabled.
+# Kept separate from ocks_oc_get_env so credentials are never serialized to RPC/dashboard/logs.
+ocks_oc_get_proxy_auth() {
+	_oc_uci_file="${OCKS_CONF_DIR}/openclash"
+	_auth=""
+	if [ -f "$_oc_uci_file" ]; then
+		_auth="$(awk '
+			function flush() {
+				if (in_a && en != "0" && u != "" && p != "") {
+					print u ":" p
+					done = 1
+				}
+			}
+			/^config[ \t]+/ {
+				flush()
+				if (done) exit
+				in_a = ($2 == "authentication")
+				en = "1"; u = ""; p = ""
+				next
+			}
+			in_a && /^[ \t]*option[ \t]+/ {
+				k = $2
+				sub(/^[ \t]*option[ \t]+[^ \t]+[ \t]+/, "")
+				v = $0
+				gsub(/^[ \t]*[\047"]|[\047"][ \t]*$/, "", v)
+				if (k == "enabled") en = v
+				else if (k == "username") u = v
+				else if (k == "password") p = v
+			}
+			END { if (!done) flush() }
+		' "$_oc_uci_file" 2>/dev/null || true)"
+	fi
+	if [ -z "$_auth" ]; then
+		_cfg_f="$(ocks_oc_get_env | awk -F= '$1=="config_file"{sub(/^config_file=/,""); print; exit}')"
+		if [ -n "$_cfg_f" ] && [ -f "$_cfg_f" ]; then
+			_auth="$(awk '
+				/^authentication[ \t]*:/ { in_a = 1; next }
+				in_a && /^[^ \t#-]/ { in_a = 0 }
+				in_a && /^[ \t]*-[ \t]*/ {
+					v = $0
+					sub(/^[ \t]*-[ \t]*/, "", v)
+					sub(/[ \t]*#.*$/, "", v)
+					gsub(/^[ \t]*[\047"]|[\047"][ \t]*$/, "", v)
+					if (index(v, ":") > 1) { print v; exit }
+				}
+			' "$_cfg_f" 2>/dev/null || true)"
+		fi
+	fi
+	printf '%s' "$_auth"
+}
+
 # Check OpenClash service & Clash/Mihomo kernel process status
 ocks_oc_check_process() {
 	if [ -n "${OCKS_MOCK_OC_RUNNING:-}" ]; then

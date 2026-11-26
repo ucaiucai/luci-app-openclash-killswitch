@@ -5,7 +5,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-app-openclash-killswitch
 PKG_VERSION:=1.0.0
-PKG_RELEASE:=3
+PKG_RELEASE:=4
 PKG_LICENSE:=Apache-2.0
 PKG_LICENSE_FILES:=LICENSE
 PKG_MAINTAINER:=OpenClash Kill Switch Contributors
@@ -46,7 +46,7 @@ endef
 
 define Package/$(PKG_NAME)/prerm
 #!/bin/sh
-if [ -z "$${IPKG_INSTROOT}" ]; then
+if [ -z "$${IPKG_INSTROOT}" ] && [ "$${1:-}" != "upgrade" ]; then
 	echo "WARNING: 正在卸载 luci-app-openclash-killswitch，卸载后受保护终端的防直连保护将被解除！" >&2
 	if [ -x /etc/init.d/openclash-killswitch ]; then
 		/etc/init.d/openclash-killswitch disable 2>/dev/null || true

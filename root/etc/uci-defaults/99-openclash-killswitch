@@ -32,10 +32,20 @@ fi
 rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache /var/luci-indexcache* 2>/dev/null || true
 [ -x /etc/init.d/rpcd ] && /etc/init.d/rpcd reload >/dev/null 2>&1 || true
 
+# Restore enabled=1 if an older package prerm (r1-r3) flipped enabled=0 during upgrade
+if [ -f /etc/openclash-killswitch/backups/pre_upgrade.uci ] && command -v uci >/dev/null 2>&1; then
+	if grep -Eq "option[[:space:]]+enabled[[:space:]]+['\"]?1['\"]?" /etc/openclash-killswitch/backups/pre_upgrade.uci 2>/dev/null; then
+		if [ "$(uci -q get openclash-killswitch.global.enabled 2>/dev/null || echo 1)" = "0" ]; then
+			uci -q set openclash-killswitch.global.enabled='1'
+			uci -q commit openclash-killswitch
+		fi
+	fi
+fi
+
 # Run preflight check before enabling service (prevents conflict if 192.168.1.100 == router IP)
 if /usr/bin/openclash-killswitch check --validate >/dev/null 2>&1; then
 	/etc/init.d/openclash-killswitch enable >/dev/null 2>&1 || true
-	/etc/init.d/openclash-killswitch start >/dev/null 2>&1 || true
+	/etc/init.d/openclash-killswitch restart >/dev/null 2>&1 || /etc/init.d/openclash-killswitch start >/dev/null 2>&1 || true
 else
 	logger -p daemon.err -t "openclash-killswitch" \
 		"首次安装预检发现默认配置与当前网络地址冲突，已阻止自动激活危险规则，请在 LuCI -> 服务 -> OpenClash Kill Switch 中修改受保护设备后启用！" 2>/dev/null || true
