@@ -88,8 +88,12 @@ return view.extend({
 		o.default = '1';
 
 		o = s.taboption('core', form.Flag, 'forbid_direct', _('禁止 OpenClash DIRECT 回退'),
-			_('实时审计 OpenClash 模式、活动策略组与 Mihomo /connections 连接链，发现受保护终端命中 DIRECT 立即断流并熔断。'));
+			_('当 OpenClash 切换至全局直连 (direct) 模式或主策略组节点回退至 DIRECT 时立即触发熔断保护。'));
 		o.default = '1';
+
+		o = s.taboption('core', form.Flag, 'forbid_direct_connections', _('规则模式下严禁单连接命中 DIRECT（仅全代理设备开启）'),
+			_('OpenClash 处于 global 全局模式时自动生效；若处于 rule 分流模式且允许国内网站直连，请保持关闭以免误熔断。'));
+		o.default = '0';
 
 		o = s.taboption('core', form.Flag, 'strict_output_restriction', _('严格限制 Clash 进程自身 OUTPUT 出口（实验高级项）'),
 			_('仅当所有代理节点服务器均为固定静态 IP 时可用：在内核 OUTPUT 链锁定 Clash 仅允许连接代理服务器 IP。动态域名节点请保持关闭以免影响节点解析。'));

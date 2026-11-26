@@ -70,7 +70,8 @@ _dry_nft="$(/bin/sh "${SANDBOX}/usr/bin/openclash-killswitch" rules --dry-run)"
 printf '%s' "$_dry_nft" | grep -q '192.168.1.108' && printf '%s' "$_dry_nft" | grep -q 'aa:bb:cc:dd:ee:01' && \
 	pass "主机名设备自动编译为 IPv4 + MAC 双集合保护" || fail "主机名编译至防火墙集合失败"
 
-# Test Mihomo /connections DIRECT leak detection
+# Test Mihomo /connections DIRECT leak detection (with strict per-connection DIRECT audit enabled)
+sed -i.bak "s/option forbid_direct_connections '0'/option forbid_direct_connections '1'/" "${SANDBOX}/etc/config/openclash-killswitch" && rm -f "${SANDBOX}/etc/config/openclash-killswitch.bak"
 mkdir -p "${SANDBOX}/mock_api"
 printf '{"version":"v1.18.9"}\n' > "${SANDBOX}/mock_api/_version.json"
 printf '{"proxies":{"Proxy":{"type":"Selector","now":"US-Static-Node-01"}}}\n' > "${SANDBOX}/mock_api/_proxies.json"

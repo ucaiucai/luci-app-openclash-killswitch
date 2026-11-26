@@ -345,6 +345,15 @@ ocks_oc_audit_direct_fallback() {
 		return 1
 	fi
 
+	# Per-connection /connections DIRECT audit (BUG-018):
+	# In OpenClash `rule` mode, domestic CN rules intentionally route to DIRECT.
+	# Enforce zero-DIRECT connection killing automatically in `global` mode, or when
+	# `forbid_direct_connections=1` is explicitly enabled by the user.
+	_forbid_conn="$(ocks_uci_get openclash-killswitch global forbid_direct_connections "0")"
+	if [ "$_pmode" != "global" ] && [ "$_forbid_conn" != "1" ]; then
+		return 0
+	fi
+
 	# Inspect active connections in Mihomo API (ucode helper -> jq) if protected_v4.list available
 	_prot_v4="${OCKS_RUN_DIR}/compiled/protected_v4.list"
 	if [ -s "$_prot_v4" ] && { ocks_has_ucode_helper || command -v jq >/dev/null 2>&1; }; then

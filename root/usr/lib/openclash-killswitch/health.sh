@@ -372,11 +372,11 @@ _ocks_run_single_method() {
 	_burl="$(ocks_uci_get openclash-killswitch "$_profile" backup_probe_url "https://www.gstatic.com/generate_204")"
 	_exp_code="$(ocks_uci_get openclash-killswitch "$_profile" expected_http_code "204")"
 	_exp_body="$(ocks_uci_get openclash-killswitch "$_profile" expected_body "")"
-	_max_lat="$(ocks_uci_get openclash-killswitch "$_profile" max_latency_ms "1500")"
+	_max_lat="$(ocks_uci_get openclash-killswitch "$_profile" max_latency_ms "0")"
 	_tls_v="$(ocks_uci_get openclash-killswitch "$_profile" tls_verify "1")"
 	_ca="$(ocks_uci_get openclash-killswitch "$_profile" ca_bundle "")"
 	_dns_dom="$(ocks_uci_get openclash-killswitch "$_profile" dns_test_domain "example.com")"
-	ocks_valid_uint "$_max_lat" || _max_lat=1500
+	ocks_valid_uint "$_max_lat" || _max_lat=0
 
 	case "$_m" in
 		oc_service)
@@ -463,7 +463,7 @@ _ocks_run_single_method() {
 				printf '%s\t0\t20\t%s\tHTTP 状态码不匹配 (实际=%s 预期=%s)\n' "$_m" "$_lat" "$_code" "$_exp_code"
 			elif [ -n "$_exp_body" ] && ! printf '%s' "$_body" | grep -Fq -- "$_exp_body"; then
 				printf '%s\t0\t20\t%s\t响应内容不匹配预期特征\n' "$_m" "$_lat"
-			elif [ "${_lat:-0}" -gt "$_max_lat" ]; then
+			elif [ "${_max_lat:-0}" -gt 0 ] && [ "${_lat:-0}" -gt "$_max_lat" ]; then
 				printf '%s\t0\t20\t%s\t代理探测延迟超阈值 (%sms > %sms)\n' "$_m" "$_lat" "$_lat" "$_max_lat"
 			else
 				printf '%s\t1\t20\t%s\t代理 HTTPS 探测通过 (%s, HTTP %s, %sms)\n' "$_m" "$_lat" "$_p_uri" "$_code" "$_lat"

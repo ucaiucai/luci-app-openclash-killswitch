@@ -123,15 +123,16 @@ return view.extend({
 
 		o = s.taboption('params', form.Value, 'timeout', _('单次请求超时（秒）'));
 		o.datatype = 'min(1)';
-		o.default = '2';
+		o.default = '5';
 
 		o = s.taboption('params', form.Value, 'concurrency', _('最大并发探测任务数'));
 		o.datatype = 'range(1,8)';
 		o.default = '3';
 
-		o = s.taboption('params', form.Value, 'max_latency_ms', _('最大允许延迟阈值（毫秒）'));
-		o.datatype = 'min(50)';
-		o.default = '1500';
+		o = s.taboption('params', form.Value, 'max_latency_ms', _('最大允许延迟阈值（毫秒，0=不限）'),
+			_('设为 0 时只要代理返回预期状态码即视为正常，避免跨国线路延迟抖动引发误熔断；如需按延迟熔断可填写毫秒上限。'));
+		o.datatype = 'min(0)';
+		o.default = '0';
 
 		o = s.taboption('params', form.Value, 'exit_ip_check_interval', _('公网出口 IP 轮询间隔（秒）'));
 		o.datatype = 'min(5)';
