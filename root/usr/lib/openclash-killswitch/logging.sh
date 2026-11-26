@@ -8,7 +8,7 @@
 _OCKS_LOGGING_LOADED=1
 
 # shellcheck source=core.sh
-. "${OCKS_LIB_DIR:-/usr/lib/openclash-killswitch}/core.sh"
+. "${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}/core.sh"
 
 ocks_log_level_num() {
 	case "${1:-INFO}" in

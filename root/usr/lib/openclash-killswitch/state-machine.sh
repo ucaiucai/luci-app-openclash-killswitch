@@ -8,23 +8,23 @@
 _OCKS_FSM_LOADED=1
 
 # shellcheck source=core.sh
-. "${OCKS_LIB_DIR:-/usr/lib/openclash-killswitch}/core.sh"
+. "${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}/core.sh"
 # shellcheck source=logging.sh
-. "${OCKS_LIB_DIR:-/usr/lib/openclash-killswitch}/logging.sh"
+. "${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}/logging.sh"
 # shellcheck source=network.sh
-. "${OCKS_LIB_DIR:-/usr/lib/openclash-killswitch}/network.sh"
+. "${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}/network.sh"
 # shellcheck source=dns.sh
-. "${OCKS_LIB_DIR:-/usr/lib/openclash-killswitch}/dns.sh"
+. "${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}/dns.sh"
 # shellcheck source=ipv6.sh
-. "${OCKS_LIB_DIR:-/usr/lib/openclash-killswitch}/ipv6.sh"
+. "${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}/ipv6.sh"
 # shellcheck source=openclash.sh
-. "${OCKS_LIB_DIR:-/usr/lib/openclash-killswitch}/openclash.sh"
+. "${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}/openclash.sh"
 # shellcheck source=firewall.sh
-. "${OCKS_LIB_DIR:-/usr/lib/openclash-killswitch}/firewall.sh"
+. "${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}/firewall.sh"
 # shellcheck source=health.sh
-. "${OCKS_LIB_DIR:-/usr/lib/openclash-killswitch}/health.sh"
+. "${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}/health.sh"
 # shellcheck source=notification.sh
-. "${OCKS_LIB_DIR:-/usr/lib/openclash-killswitch}/notification.sh"
+. "${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}/notification.sh"
 
 OCKS_FSM_ENV_FILE="${OCKS_RUN_DIR}/fsm.env"
 OCKS_HISTORY_FILE="${OCKS_RUN_DIR}/history.jsonl"
@@ -165,25 +165,25 @@ ocks_fsm_save() {
 	ocks_ensure_dirs
 	_tmp_env="${OCKS_FSM_ENV_FILE}.tmp.$$"
 	cat > "$_tmp_env" <<EOF
-FSM_STATE=${FSM_STATE}
-FSM_DYN_BLOCKED=${FSM_DYN_BLOCKED}
-FSM_FAIL_STREAK=${FSM_FAIL_STREAK}
-FSM_RECOVER_STREAK=${FSM_RECOVER_STREAK}
-FSM_BLOCKED_SINCE=${FSM_BLOCKED_SINCE}
-FSM_RECOVER_SINCE=${FSM_RECOVER_SINCE}
-FSM_COOLDOWN_UNTIL=${FSM_COOLDOWN_UNTIL}
-FSM_TODAY_YMD=${FSM_TODAY_YMD}
-FSM_TODAY_BLOCKS=${FSM_TODAY_BLOCKS}
-FSM_TODAY_BLOCKED_SEC=${FSM_TODAY_BLOCKED_SEC}
-FSM_TOTAL_BLOCKS=${FSM_TOTAL_BLOCKS}
-FSM_TOTAL_BLOCKED_SEC=${FSM_TOTAL_BLOCKED_SEC}
-FSM_MAX_BLOCKED_SEC=${FSM_MAX_BLOCKED_SEC}
-FSM_RECOVERY_COUNT=${FSM_RECOVERY_COUNT}
-FSM_SUM_RECOVERY_SEC=${FSM_SUM_RECOVERY_SEC}
-FSM_LAST_CHECK_TS=${FSM_LAST_CHECK_TS}
-FSM_LAST_LATENCY_MS=${FSM_LAST_LATENCY_MS}
-FSM_LAST_BLOCK_REASON=$(printf '%s' "$FSM_LAST_BLOCK_REASON" | tr '\r\n=' '   ')
-FSM_LAST_RECOVERY_TS=${FSM_LAST_RECOVERY_TS}
+FSM_STATE=${FSM_STATE:-INITIALIZING}
+FSM_DYN_BLOCKED=${FSM_DYN_BLOCKED:-1}
+FSM_FAIL_STREAK=${FSM_FAIL_STREAK:-0}
+FSM_RECOVER_STREAK=${FSM_RECOVER_STREAK:-0}
+FSM_BLOCKED_SINCE=${FSM_BLOCKED_SINCE:-0}
+FSM_RECOVER_SINCE=${FSM_RECOVER_SINCE:-0}
+FSM_COOLDOWN_UNTIL=${FSM_COOLDOWN_UNTIL:-0}
+FSM_TODAY_YMD=${FSM_TODAY_YMD:-$(ocks_today_ymd)}
+FSM_TODAY_BLOCKS=${FSM_TODAY_BLOCKS:-0}
+FSM_TODAY_BLOCKED_SEC=${FSM_TODAY_BLOCKED_SEC:-0}
+FSM_TOTAL_BLOCKS=${FSM_TOTAL_BLOCKS:-0}
+FSM_TOTAL_BLOCKED_SEC=${FSM_TOTAL_BLOCKED_SEC:-0}
+FSM_MAX_BLOCKED_SEC=${FSM_MAX_BLOCKED_SEC:-0}
+FSM_RECOVERY_COUNT=${FSM_RECOVERY_COUNT:-0}
+FSM_SUM_RECOVERY_SEC=${FSM_SUM_RECOVERY_SEC:-0}
+FSM_LAST_CHECK_TS=${FSM_LAST_CHECK_TS:-0}
+FSM_LAST_LATENCY_MS=${FSM_LAST_LATENCY_MS:-0}
+FSM_LAST_BLOCK_REASON=$(printf '%s' "${FSM_LAST_BLOCK_REASON:-}" | tr '\r\n=' '   ')
+FSM_LAST_RECOVERY_TS=${FSM_LAST_RECOVERY_TS:-0}
 EOF
 	mv "$_tmp_env" "$OCKS_FSM_ENV_FILE"
 	ocks_fsm_write_state_json
@@ -232,14 +232,14 @@ ocks_fsm_write_state_json() {
 		_prot_cnt="$(wc -l < "${OCKS_RUN_DIR}/compiled/active_devices.tsv" | tr -d ' ')"
 		_mblk_cnt="$(awk -F '\t' '$5=="1"{c++} END{print c+0}' "${OCKS_RUN_DIR}/compiled/active_devices.tsv")"
 	fi
-	if [ "$FSM_DYN_BLOCKED" = "1" ]; then
+	if [ "${FSM_DYN_BLOCKED:-1}" = "1" ]; then
 		_blocked_dev_cnt="$_prot_cnt"
 	else
 		_blocked_dev_cnt="$_mblk_cnt"
 	fi
 
-	_live_today_sec="$FSM_TODAY_BLOCKED_SEC"
-	if [ "$FSM_DYN_BLOCKED" = "1" ] && [ "${FSM_BLOCKED_SINCE:-0}" -gt 0 ]; then
+	_live_today_sec="${FSM_TODAY_BLOCKED_SEC:-0}"
+	if [ "${FSM_DYN_BLOCKED:-1}" = "1" ] && [ "${FSM_BLOCKED_SINCE:-0}" -gt 0 ]; then
 		_live_today_sec=$(( _live_today_sec + (_now - FSM_BLOCKED_SINCE) ))
 	fi
 
@@ -262,11 +262,11 @@ ocks_fsm_write_state_json() {
   "updated_iso": "$(ocks_now_iso)",
   "enabled": $( [ "$(ocks_uci_get openclash-killswitch global enabled "1")" = "1" ] && echo true || echo false ),
   "protection_mode": "$(ocks_json_escape "$(ocks_uci_get openclash-killswitch global mode "strict")")",
-  "fsm_state": "${FSM_STATE}",
+  "fsm_state": "${FSM_STATE:-INITIALIZING}",
   "ui_status_code": "${_ui_code}",
   "ui_status_label": "$(ocks_json_escape "$_ui_label")",
-  "layer1_permanent_active": $( [ "$FSM_STATE" != "DISABLED" ] && echo true || echo false ),
-  "layer2_dynamic_blocked": $( [ "$FSM_DYN_BLOCKED" = "1" ] && echo true || echo false ),
+  "layer1_permanent_active": $( [ "${FSM_STATE:-INITIALIZING}" != "DISABLED" ] && echo true || echo false ),
+  "layer2_dynamic_blocked": $( [ "${FSM_DYN_BLOCKED:-1}" = "1" ] && echo true || echo false ),
   "openclash_running": $( [ "${_oc_svc:-0}" = "1" ] && echo true || echo false ),
   "mihomo_core_running": $( [ "${_oc_core:-0}" = "1" ] && echo true || echo false ),
   "firewall_backend": "${_be}",

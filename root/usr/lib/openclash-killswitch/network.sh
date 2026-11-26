@@ -8,9 +8,9 @@
 _OCKS_NETWORK_LOADED=1
 
 # shellcheck source=core.sh
-. "${OCKS_LIB_DIR:-/usr/lib/openclash-killswitch}/core.sh"
+. "${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}/core.sh"
 # shellcheck source=logging.sh
-. "${OCKS_LIB_DIR:-/usr/lib/openclash-killswitch}/logging.sh"
+. "${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}/logging.sh"
 
 # Detect actual running firewall backend (never rely solely on `command -v nft`)
 # Outputs: fw4 | fw3 | unsupported

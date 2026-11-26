@@ -8,25 +8,25 @@
 _OCKS_DIAG_LOADED=1
 
 # shellcheck source=core.sh
-. "${OCKS_LIB_DIR:-/usr/lib/openclash-killswitch}/core.sh"
+. "${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}/core.sh"
 # shellcheck source=logging.sh
-. "${OCKS_LIB_DIR:-/usr/lib/openclash-killswitch}/logging.sh"
+. "${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}/logging.sh"
 # shellcheck source=config.sh
-. "${OCKS_LIB_DIR:-/usr/lib/openclash-killswitch}/config.sh"
+. "${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}/config.sh"
 # shellcheck source=network.sh
-. "${OCKS_LIB_DIR:-/usr/lib/openclash-killswitch}/network.sh"
+. "${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}/network.sh"
 # shellcheck source=devices.sh
-. "${OCKS_LIB_DIR:-/usr/lib/openclash-killswitch}/devices.sh"
+. "${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}/devices.sh"
 # shellcheck source=dns.sh
-. "${OCKS_LIB_DIR:-/usr/lib/openclash-killswitch}/dns.sh"
+. "${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}/dns.sh"
 # shellcheck source=ipv6.sh
-. "${OCKS_LIB_DIR:-/usr/lib/openclash-killswitch}/ipv6.sh"
+. "${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}/ipv6.sh"
 # shellcheck source=openclash.sh
-. "${OCKS_LIB_DIR:-/usr/lib/openclash-killswitch}/openclash.sh"
+. "${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}/openclash.sh"
 # shellcheck source=firewall.sh
-. "${OCKS_LIB_DIR:-/usr/lib/openclash-killswitch}/firewall.sh"
+. "${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}/firewall.sh"
 # shellcheck source=health.sh
-. "${OCKS_LIB_DIR:-/usr/lib/openclash-killswitch}/health.sh"
+. "${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}/health.sh"
 
 # ---------------------------------------------------------------------------
 # Bypass Router 10-Point Security Audit (Section 七)
@@ -262,10 +262,10 @@ EOF
 		*)
 			cat <<EOF
 # [通用家用路由器防绕过配置说明]
-1. 固定 IP 绑定：在主路由（${_main_ip}）的“DHCP 静态地址分配/IP 与 MAC 绑定”中，固定旁路由 IP 为 ${_soft_ip}，固定受保护终端 IP 为 ${_prot_csv}。
+1. 固定 IP 绑定：在主路由（${_main_ip}）的 [DHCP 静态地址分配 / IP 与 MAC 绑定] 中，固定旁路由 IP 为 ${_soft_ip}，固定受保护终端 IP 为 ${_prot_csv}。
 2. 家长控制 / 上网行为控制 / IP-MAC 访问控制：
    - 允许旁路由（${_soft_ip}）全天候访问外网；
-   - 将受保护终端（${_prot_csv} ${_prot_macs:+/ MAC: $_prot_macs}）设置为“禁止直接访问外网（WAN）”。
+   - 将受保护终端（${_prot_csv} ${_prot_macs:+/ MAC: $_prot_macs}）设置为 [禁止直接访问外网（WAN）]。
    - 原理：受保护终端正常上网时，流量发给旁路由 ${_soft_ip}，由旁路由重新发起代理连接访问外网，主路由看到的是旁路由 IP/MAC 因此正常放行；一旦终端绕过旁路由直接向主路由发包，立即被主路由阻断。
 3. 关闭主路由 IPv6 或使用独立子网/VLAN 隔离 IPv6 RA 广播，防止终端通过 IPv6 绕过旁路由。
 EOF

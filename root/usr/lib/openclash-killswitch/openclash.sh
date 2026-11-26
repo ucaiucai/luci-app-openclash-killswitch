@@ -8,9 +8,9 @@
 _OCKS_OPENCLASH_LOADED=1
 
 # shellcheck source=core.sh
-. "${OCKS_LIB_DIR:-/usr/lib/openclash-killswitch}/core.sh"
+. "${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}/core.sh"
 # shellcheck source=logging.sh
-. "${OCKS_LIB_DIR:-/usr/lib/openclash-killswitch}/logging.sh"
+. "${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}/logging.sh"
 
 OCKS_OC_SNAPSHOT_FILE="${OCKS_RUN_DIR}/oc_snapshot.env"
 

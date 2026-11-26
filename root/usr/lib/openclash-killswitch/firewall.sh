@@ -8,21 +8,21 @@
 _OCKS_FIREWALL_LOADED=1
 
 # shellcheck source=core.sh
-. "${OCKS_LIB_DIR:-/usr/lib/openclash-killswitch}/core.sh"
+. "${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}/core.sh"
 # shellcheck source=logging.sh
-. "${OCKS_LIB_DIR:-/usr/lib/openclash-killswitch}/logging.sh"
+. "${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}/logging.sh"
 # shellcheck source=config.sh
-. "${OCKS_LIB_DIR:-/usr/lib/openclash-killswitch}/config.sh"
+. "${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}/config.sh"
 # shellcheck source=network.sh
-. "${OCKS_LIB_DIR:-/usr/lib/openclash-killswitch}/network.sh"
+. "${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}/network.sh"
 # shellcheck source=devices.sh
-. "${OCKS_LIB_DIR:-/usr/lib/openclash-killswitch}/devices.sh"
+. "${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}/devices.sh"
 # shellcheck source=dns.sh
-. "${OCKS_LIB_DIR:-/usr/lib/openclash-killswitch}/dns.sh"
+. "${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}/dns.sh"
 # shellcheck source=firewall-nft.sh
-. "${OCKS_LIB_DIR:-/usr/lib/openclash-killswitch}/firewall-nft.sh"
+. "${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}/firewall-nft.sh"
 # shellcheck source=firewall-iptables.sh
-. "${OCKS_LIB_DIR:-/usr/lib/openclash-killswitch}/firewall-iptables.sh"
+. "${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}/firewall-iptables.sh"
 
 # Flush established conntrack entries for protected clients when tripping circuit breaker
 ocks_fw_flush_protected_conntrack() {
@@ -82,19 +82,19 @@ ocks_fw_apply_all() {
 		return 0
 	fi
 
-	_rc=0
+	_fw_rc=0
 	if [ "$_be" = "fw4" ]; then
-		ocks_fw_nft_apply "$_dyn" "$_dry" || _rc=$?
+		ocks_fw_nft_apply "$_dyn" "$_dry" || _fw_rc=$?
 	else
-		ocks_fw_ipt_apply "$_dyn" "$_dry" || _rc=$?
+		ocks_fw_ipt_apply "$_dyn" "$_dry" || _fw_rc=$?
 	fi
 
-	if [ "$_rc" -eq 0 ] && [ "$_dry" != "1" ] && [ "$_dyn" = "1" ]; then
+	if [ "$_fw_rc" -eq 0 ] && [ "$_dry" != "1" ] && [ "$_dyn" = "1" ]; then
 		ocks_fw_flush_protected_conntrack
 	fi
 
 	ocks_lock_release "firewall"
-	return "$_rc"
+	return "$_fw_rc"
 }
 
 # Fast atomic Layer 2 circuit-breaker transition (NEVER deletes Layer 1 base anti-direct rules!)
@@ -111,19 +111,19 @@ ocks_fw_set_breaker() {
 		return 0
 	fi
 
-	_rc=0
+	_brk_rc=0
 	if [ "$_be" = "fw4" ]; then
-		ocks_fw_nft_set_dynamic_block "$_dyn" || _rc=$?
+		ocks_fw_nft_set_dynamic_block "$_dyn" || _brk_rc=$?
 	else
-		ocks_fw_ipt_set_dynamic_block "$_dyn" || _rc=$?
+		ocks_fw_ipt_set_dynamic_block "$_dyn" || _brk_rc=$?
 	fi
 
-	if [ "$_rc" -eq 0 ] && [ "$_dyn" = "1" ]; then
+	if [ "$_brk_rc" -eq 0 ] && [ "$_dyn" = "1" ]; then
 		ocks_fw_flush_protected_conntrack
 	fi
 
 	ocks_lock_release "firewall"
-	return "$_rc"
+	return "$_brk_rc"
 }
 
 # Verify firewall rule integrity (honoring non-destructive fault simulation if active!)

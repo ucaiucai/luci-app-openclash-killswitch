@@ -8,11 +8,11 @@
 _OCKS_DEVICES_LOADED=1
 
 # shellcheck source=core.sh
-. "${OCKS_LIB_DIR:-/usr/lib/openclash-killswitch}/core.sh"
+. "${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}/core.sh"
 # shellcheck source=logging.sh
-. "${OCKS_LIB_DIR:-/usr/lib/openclash-killswitch}/logging.sh"
+. "${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}/logging.sh"
 # shellcheck source=network.sh
-. "${OCKS_LIB_DIR:-/usr/lib/openclash-killswitch}/network.sh"
+. "${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}/network.sh"
 
 OCKS_COMPILED_DIR="${OCKS_RUN_DIR}/compiled"
 
@@ -256,48 +256,14 @@ ocks_compile_targets() {
 		done
 	fi
 
-	# 2. Sort device sections by ascending numeric priority so lower number wins on overlap
-	_sorted_devs="$(
-		for _dsec in $(ocks_uci_list_sections openclash-killswitch device); do
-			_prio="$(ocks_uci_get openclash-killswitch "$_dsec" priority "100")"
-			ocks_valid_uint "$_prio" || _prio=100
-			printf '%06d\t%s\n' "$_prio" "$_dsec"
-		done | sort -n | awk -F '\t' '{print $2}'
-	)"
+	# 2. Batch-extract and sort all device sections in a single O(N) awk pass
+	_dev_tuples="${_stage}/dev_tuples.tsv"
+	ocks_uci_dump_devices_tsv "$(ocks_now_epoch)" > "$_dev_tuples"
 
-	for _dsec in $_sorted_devs; do
-		_en="$(ocks_uci_get openclash-killswitch "$_dsec" enabled "1")"
-		[ "$_en" = "1" ] || continue
-
-		_dname="$(ocks_uci_get openclash-killswitch "$_dsec" name "$_dsec")"
-		_mtype="$(ocks_uci_get openclash-killswitch "$_dsec" match_type "ipv4")"
-		_tgt="$(ocks_uci_get openclash-killswitch "$_dsec" target "")"
-		_grp="$(ocks_uci_get openclash-killswitch "$_dsec" group "")"
-		_mblk="$(ocks_uci_get openclash-killswitch "$_dsec" manual_block "0")"
-		_direct="$(ocks_uci_get openclash-killswitch "$_dsec" direct_internet "0")"
-		_dv4="$(ocks_uci_get openclash-killswitch "$_dsec" ipv4_protect "inherit")"
-		_dv6="$(ocks_uci_get openclash-killswitch "$_dsec" ipv6_protect "inherit")"
-		_sched="$(ocks_uci_get openclash-killswitch "$_dsec" schedule_profile "")"
-
+	while IFS="$(printf '\t')" read -r _prio _dsec _en _dname _mtype _tgt _mblk _direct _dv4 _dv6; do
+		[ -n "$_dsec" ] && [ "$_en" = "1" ] || continue
 		[ "$_dv4" = "inherit" ] && _dv4="$_g_v4"
 		[ "$_dv6" = "inherit" ] && _dv6="$_g_v6"
-
-		# Inherit group manual_block if group is manually tripped
-		if [ -n "$_grp" ]; then
-			_gmblk="$(ocks_uci_get openclash-killswitch "$_grp" manual_block "0")"
-			[ "$_gmblk" = "1" ] && _mblk="1"
-		fi
-
-		# Check schedule temp_block / active window
-		if [ -n "$_sched" ] && [ "$(ocks_uci_get openclash-killswitch "$_sched" enabled "0")" = "1" ]; then
-			_smode="$(ocks_uci_get openclash-killswitch "$_sched" mode "all_day")"
-			if [ "$_smode" = "temp_block" ]; then
-				_until="$(ocks_uci_get openclash-killswitch "$_sched" temp_until "0")"
-				if [ "$_until" = "0" ] || [ "$(ocks_now_epoch)" -lt "$_until" ]; then
-					_mblk="1"
-				fi
-			fi
-		fi
 
 		# Safety check: skip soft-router or main-router IP if accidentally matched
 		if [ "$_mtype" = "ipv4" ] && { [ "$_tgt" = "$_soft_ip" ] || [ "$_tgt" = "$_main_ip" ]; }; then
@@ -396,7 +362,7 @@ ocks_compile_targets() {
 				printf '%s\t%s\t%s\t%s\t%s\n' "$_dsec" "$_dname" "$_mtype" "$_tgt" "$_mblk" >> "${_stage}/active_devices.tsv"
 				;;
 		esac
-	done
+	done < "$_dev_tuples"
 
 	# Deduplicate all generated set lists cleanly
 	for _lf in "${_stage}"/*.list; do

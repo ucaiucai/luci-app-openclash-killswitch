@@ -8,17 +8,17 @@
 _OCKS_MONITOR_LOADED=1
 
 # shellcheck source=core.sh
-. "${OCKS_LIB_DIR:-/usr/lib/openclash-killswitch}/core.sh"
+. "${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}/core.sh"
 # shellcheck source=logging.sh
-. "${OCKS_LIB_DIR:-/usr/lib/openclash-killswitch}/logging.sh"
+. "${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}/logging.sh"
 # shellcheck source=config.sh
-. "${OCKS_LIB_DIR:-/usr/lib/openclash-killswitch}/config.sh"
+. "${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}/config.sh"
 # shellcheck source=firewall.sh
-. "${OCKS_LIB_DIR:-/usr/lib/openclash-killswitch}/firewall.sh"
+. "${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}/firewall.sh"
 # shellcheck source=openclash.sh
-. "${OCKS_LIB_DIR:-/usr/lib/openclash-killswitch}/openclash.sh"
+. "${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}/openclash.sh"
 # shellcheck source=state-machine.sh
-. "${OCKS_LIB_DIR:-/usr/lib/openclash-killswitch}/state-machine.sh"
+. "${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}/state-machine.sh"
 
 _OCKS_DAEMON_STOP=0
 _OCKS_DAEMON_RELOAD=0
@@ -98,6 +98,7 @@ ocks_daemon_run() {
 	FSM_DYN_BLOCKED="$_boot_blk"
 	ocks_fsm_save
 
+	# shellcheck disable=SC2034
 	if ! ocks_config_validate >/dev/null 2>&1; then
 		ocks_log_error "CONFIG" "启动预检发现配置错误或管理地址冲突，进入安全 ERROR 状态"
 		FSM_STATE="ERROR"

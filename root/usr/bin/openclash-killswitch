@@ -124,7 +124,7 @@ while [ "$#" -gt 0 ]; do
 		--confirm-unprotected) OPT_CONFIRM_UNPROTECTED=1 ;;
 		--device|-d)     shift; OPT_DEVICE="${1:-}" ;;
 		--group|-g)      shift; OPT_GROUP="${1:-}" ;;
-		--policy|-p)     shift; OPT_POLICY="${1:-}" ;;
+		--policy|-p)     shift; OPT_POLICY="${1:-}"; export OPT_POLICY ;;
 		--profile)       shift; OPT_PROFILE="${1:-}" ;;
 		--file|-f)       shift; OPT_FILE="${1:-}" ;;
 		--platform)      shift; OPT_PLATFORM="${1:-openwrt_fw4}" ;;
@@ -388,9 +388,9 @@ case "$CMD" in
 			_cfg_devs="$(awk -F '\t' 'BEGIN{printf "[";f=1} NF>=5{if(!f)printf ","; gsub(/"/,"\\\"",$2); printf "{\"id\":\"%s\",\"name\":\"%s\",\"match_type\":\"%s\",\"target\":\"%s\",\"manual_block\":%s}",$1,$2,$3,$4,($5=="1"?"true":"false"); f=0} END{printf "]"}' "${OCKS_COMPILED_DIR}/active_devices.tsv" 2>/dev/null || echo '[]')"
 			printf '{"protected_devices":%s,"online_discovered":%s}\n' "$_cfg_devs" "$_disc"
 		else
-			printf '--- 当前生效的受保护设备 ---\n'
+			printf -- '--- 当前生效的受保护设备 ---\n'
 			cat "${OCKS_COMPILED_DIR}/active_devices.tsv" 2>/dev/null || true
-			printf '\n--- 局域网在线发现设备 ---\n'
+			printf -- '\n--- 局域网在线发现设备 ---\n'
 			ocks_devices_discover_online
 		fi
 		exit 0

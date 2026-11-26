@@ -8,15 +8,15 @@
 _OCKS_FW_IPT_LOADED=1
 
 # shellcheck source=core.sh
-. "${OCKS_LIB_DIR:-/usr/lib/openclash-killswitch}/core.sh"
+. "${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}/core.sh"
 # shellcheck source=logging.sh
-. "${OCKS_LIB_DIR:-/usr/lib/openclash-killswitch}/logging.sh"
+. "${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}/logging.sh"
 # shellcheck source=network.sh
-. "${OCKS_LIB_DIR:-/usr/lib/openclash-killswitch}/network.sh"
+. "${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}/network.sh"
 # shellcheck source=devices.sh
-. "${OCKS_LIB_DIR:-/usr/lib/openclash-killswitch}/devices.sh"
+. "${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}/devices.sh"
 # shellcheck source=openclash.sh
-. "${OCKS_LIB_DIR:-/usr/lib/openclash-killswitch}/openclash.sh"
+. "${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}/openclash.sh"
 
 _ocks_ipt4() { iptables -w 5 "$@"; }
 _ocks_ipt6() { ip6tables -w 5 "$@"; }
@@ -57,13 +57,16 @@ flush ocks_dom_v6
 create ocks_psrv_v6 hash:net family inet6 hashsize 1024 maxelem 65536 -exist
 flush ocks_psrv_v6
 EOF
+	[ -f "${_cdir}/proxy_servers_v4.list" ] || ocks_oc_extract_proxy_servers >/dev/null 2>&1 || true
 	awk 'NF { print "add ocks_prot_v4 " $1 " -exist" }' "${_cdir}/protected_v4_cidrs.list"
 	awk 'NF { print "add ocks_mblk_v4 " $1 " -exist" }' "${_cdir}/manual_block_v4.list"
 	awk 'NF { print "add ocks_lan_v4 "  $1 " -exist" }' "${_cdir}/lan_allow_v4.list"
 	awk 'NF { print "add ocks_dest_v4 " $1 " -exist" }' "${_cdir}/dest_allow_v4.list"
 	awk 'NF { print "add ocks_dns_v4 "  $1 " -exist" }' "${_cdir}/dns_allow_v4.list"
 	awk 'NF { print "add ocks_dom_v4 "  $1 " -exist" }' "${_cdir}/domain_v4_cidrs.list"
-	awk 'NF { print "add ocks_psrv_v4 " $1 " -exist" }' "${_cdir}/proxy_servers_v4.list"
+	if [ -f "${_cdir}/proxy_servers_v4.list" ]; then
+		awk 'NF { print "add ocks_psrv_v4 " $1 " -exist" }' "${_cdir}/proxy_servers_v4.list"
+	fi
 	awk 'NF { print "add ocks_prot_mac " $1 " -exist" }' "${_cdir}/protected_mac.list"
 	awk 'NF { print "add ocks_mblk_mac " $1 " -exist" }' "${_cdir}/manual_block_mac.list"
 	awk 'NF { print "add ocks_prot_v6 " $1 " -exist" }' "${_cdir}/protected_v6.list"
@@ -72,7 +75,10 @@ EOF
 	awk 'NF { print "add ocks_dest_v6 " $1 " -exist" }' "${_cdir}/dest_allow_v6.list"
 	awk 'NF { print "add ocks_dns_v6 "  $1 " -exist" }' "${_cdir}/dns_allow_v6.list"
 	awk 'NF { print "add ocks_dom_v6 "  $1 " -exist" }' "${_cdir}/domain_v6_cidrs.list"
-	awk 'NF { print "add ocks_psrv_v6 " $1 " -exist" }' "${_cdir}/proxy_servers_v6.list"
+	if [ -f "${_cdir}/proxy_servers_v6.list" ]; then
+		awk 'NF { print "add ocks_psrv_v6 " $1 " -exist" }' "${_cdir}/proxy_servers_v6.list"
+	fi
+	return 0
 }
 
 # Render iptables-restore --noflush batch for IPv4 or IPv6
@@ -111,7 +117,7 @@ _ocks_ipt_render_family() {
 	printf '*filter\n'
 	for _ch in OCKS_IN OCKS_PROT_IN OCKS_DYN_IN OCKS_FWD OCKS_PROT_FWD OCKS_DNS_FWD OCKS_DYN_FWD OCKS_BASE_FWD; do
 		printf ':%s - [0:0]\n' "$_ch"
-		printf '-F %s\n' "$_ch"
+		printf -- '-F %s\n' "$_ch"
 	done
 
 	# Layer 2 Dynamic Chains

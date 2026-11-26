@@ -8,13 +8,13 @@
 _OCKS_HEALTH_LOADED=1
 
 # shellcheck source=core.sh
-. "${OCKS_LIB_DIR:-/usr/lib/openclash-killswitch}/core.sh"
+. "${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}/core.sh"
 # shellcheck source=logging.sh
-. "${OCKS_LIB_DIR:-/usr/lib/openclash-killswitch}/logging.sh"
+. "${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}/logging.sh"
 # shellcheck source=openclash.sh
-. "${OCKS_LIB_DIR:-/usr/lib/openclash-killswitch}/openclash.sh"
+. "${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}/openclash.sh"
 # shellcheck source=firewall.sh
-. "${OCKS_LIB_DIR:-/usr/lib/openclash-killswitch}/firewall.sh"
+. "${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}/firewall.sh"
 
 OCKS_EXIT_CACHE_FILE="${OCKS_RUN_DIR}/exit_ip_cache.env"
 OCKS_EXIT_PENDING_CONFIRM_FILE="${OCKS_RUN_DIR}/exit_ip_pending_confirm"

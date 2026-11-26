@@ -8,9 +8,9 @@
 _OCKS_CONFIG_LOADED=1
 
 # shellcheck source=core.sh
-. "${OCKS_LIB_DIR:-/usr/lib/openclash-killswitch}/core.sh"
+. "${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}/core.sh"
 # shellcheck source=logging.sh
-. "${OCKS_LIB_DIR:-/usr/lib/openclash-killswitch}/logging.sh"
+. "${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}/logging.sh"
 
 OCKS_SCHEMA_VERSION="1"
 
@@ -126,11 +126,11 @@ ocks_config_validate() {
 	_soft_ip="$(printf '%s\n' "$_crit" | awk -F= '$1=="soft_router"{print $2}')"
 	_main_ip="$(printf '%s\n' "$_crit" | awk -F= '$1=="main_router"{print $2}')"
 
-	for _dev_sec in $(ocks_uci_list_sections openclash-killswitch device); do
-		_en="$(ocks_uci_get openclash-killswitch "$_dev_sec" enabled "1")"
-		_mtype="$(ocks_uci_get openclash-killswitch "$_dev_sec" match_type "ipv4")"
-		_tgt="$(ocks_uci_get openclash-killswitch "$_dev_sec" target "")"
-		_direct="$(ocks_uci_get openclash-killswitch "$_dev_sec" direct_internet "0")"
+	_dev_dump="${OCKS_RUN_DIR}/val_devs.$$"
+	ocks_ensure_dirs
+	ocks_uci_dump_devices_tsv "$(ocks_now_epoch)" > "$_dev_dump"
+	while IFS="$(printf '\t')" read -r _prio _dev_sec _en _dname _mtype _tgt _mblk _direct _dv4 _dv6; do
+		[ -n "$_dev_sec" ] || continue
 
 		if [ "$_mode" = "strict" ] && [ "$_en" = "1" ] && [ "$_direct" = "1" ]; then
 			printf 'ERROR: 严格模式下受保护设备 [%s] 不允许开启互联网直连权限 (direct_internet=1)\n' "$_dev_sec"
@@ -206,7 +206,8 @@ ocks_config_validate() {
 				_errors=$(( _errors + 1 ))
 				;;
 		esac
-	done
+	done < "$_dev_dump"
+	rm -f "$_dev_dump" 2>/dev/null || true
 
 	# Validate health_check URLs and TLS settings
 	for _hc_sec in $(ocks_uci_list_sections openclash-killswitch health_check); do

@@ -7,6 +7,8 @@
 [ -n "${_OCKS_CORE_LOADED:-}" ] && return 0
 _OCKS_CORE_LOADED=1
 
+# shellcheck disable=SC2034
+{
 OCKS_VERSION="1.0.0"
 OCKS_PKG_NAME="luci-app-openclash-killswitch"
 OCKS_SERVICE_NAME="openclash-killswitch"
@@ -51,6 +53,7 @@ OCKS_EXIT_CONFIG_ERROR=3
 OCKS_EXIT_FIREWALL_ERROR=4
 OCKS_EXIT_CONFLICT_ERROR=5
 OCKS_EXIT_INTERNAL_ERROR=6
+}
 
 ocks_ensure_dirs() {
 	mkdir -p "$OCKS_RUN_DIR" "$OCKS_LOCK_BASE" "$OCKS_VAR_ETC_DIR" "$OCKS_BACKUP_DIR" 2>/dev/null || true
@@ -140,37 +143,37 @@ ocks_valid_hex_mark() {
 }
 
 ocks_valid_ipv4() {
-	_ip="${1:-}"
-	case "$_ip" in
+	_v4_s="${1:-}"
+	case "$_v4_s" in
 		""|*[!0-9.]*|.*|*.|*..* ) return 1 ;;
 	esac
 	_old_ifs="$IFS"
 	IFS='.'
 	# shellcheck disable=SC2086
-	set -- $_ip
+	set -- $_v4_s
 	IFS="$_old_ifs"
 	[ "$#" -eq 4 ] || return 1
-	for _oct in "$1" "$2" "$3" "$4"; do
-		[ -n "$_oct" ] || return 1
-		case "$_oct" in
+	for _v4_oct in "$1" "$2" "$3" "$4"; do
+		[ -n "$_v4_oct" ] || return 1
+		case "$_v4_oct" in
 			0[0-9]*) return 1 ;;
 		esac
-		[ "$_oct" -ge 0 ] && [ "$_oct" -le 255 ] || return 1
+		[ "$_v4_oct" -ge 0 ] && [ "$_v4_oct" -le 255 ] || return 1
 	done
 	return 0
 }
 
 ocks_valid_cidr4() {
-	_cidr="${1:-}"
-	case "$_cidr" in
+	_c4_s="${1:-}"
+	case "$_c4_s" in
 		*/*)
-			_addr="${_cidr%%/*}"
-			_mask="${_cidr#*/}"
-			case "$_mask" in
+			_c4_addr="${_c4_s%%/*}"
+			_c4_mask="${_c4_s#*/}"
+			case "$_c4_mask" in
 				""|*[!0-9]*|0[0-9]*) return 1 ;;
 			esac
-			ocks_valid_ipv4 "$_addr" || return 1
-			[ "$_mask" -ge 0 ] && [ "$_mask" -le 32 ]
+			ocks_valid_ipv4 "$_c4_addr" || return 1
+			[ "$_c4_mask" -ge 0 ] && [ "$_c4_mask" -le 32 ]
 			return $?
 			;;
 		*)
@@ -180,13 +183,14 @@ ocks_valid_cidr4() {
 }
 
 ocks_ipv4_to_int() {
-	ocks_valid_ipv4 "${1:-}" || return 1
+	_i4_in="${1:-}"
+	ocks_valid_ipv4 "$_i4_in" || return 1
 	_old_ifs="$IFS"
 	IFS='.'
 	# shellcheck disable=SC2086
-	set -- $1
+	set -- $_i4_in
 	IFS="$_old_ifs"
-	printf '%u' "$(( ($1 << 24) + ($2 << 16) + ($3 << 8) + $4 ))"
+	printf '%s' "$(( ($1 * 16777216) + ($2 * 65536) + ($3 * 256) + $4 ))"
 }
 
 ocks_int_to_ipv4() {
@@ -199,15 +203,15 @@ ocks_int_to_ipv4() {
 }
 
 ocks_valid_ipv4_range() {
-	_r="${1:-}"
-	case "$_r" in
+	_r4_in="${1:-}"
+	case "$_r4_in" in
 		*-*)
-			_s="${_r%%-*}"
-			_e="${_r#*-}"
-			ocks_valid_ipv4 "$_s" && ocks_valid_ipv4 "$_e" || return 1
-			_si="$(ocks_ipv4_to_int "$_s")"
-			_ei="$(ocks_ipv4_to_int "$_e")"
-			[ "$_si" -le "$_ei" ]
+			_r4_s="${_r4_in%%-*}"
+			_r4_e="${_r4_in#*-}"
+			ocks_valid_ipv4 "$_r4_s" && ocks_valid_ipv4 "$_r4_e" || return 1
+			_r4_si="$(ocks_ipv4_to_int "$_r4_s")"
+			_r4_ei="$(ocks_ipv4_to_int "$_r4_e")"
+			[ "$_r4_si" -le "$_r4_ei" ]
 			return $?
 			;;
 		*)
@@ -217,23 +221,23 @@ ocks_valid_ipv4_range() {
 }
 
 ocks_ipv4_in_cidr() {
-	_ip="${1:-}"
-	_cidr="${2:-}"
-	ocks_valid_ipv4 "$_ip" || return 1
-	if ocks_valid_ipv4 "$_cidr"; then
-		[ "$_ip" = "$_cidr" ]
+	_in_ip="${1:-}"
+	_in_cidr="${2:-}"
+	ocks_valid_ipv4 "$_in_ip" || return 1
+	if ocks_valid_ipv4 "$_in_cidr"; then
+		[ "$_in_ip" = "$_in_cidr" ]
 		return $?
 	fi
-	ocks_valid_cidr4 "$_cidr" || return 1
-	_net="${_cidr%%/*}"
-	_bits="${_cidr#*/}"
-	if [ "$_bits" -eq 0 ]; then
+	ocks_valid_cidr4 "$_in_cidr" || return 1
+	_in_net="${_in_cidr%%/*}"
+	_in_bits="${_in_cidr#*/}"
+	if [ "$_in_bits" -eq 0 ]; then
 		return 0
 	fi
-	_ipi="$(ocks_ipv4_to_int "$_ip")"
-	_neti="$(ocks_ipv4_to_int "$_net")"
-	_shift=$(( 32 - _bits ))
-	[ "$(( _ipi >> _shift ))" -eq "$(( _neti >> _shift ))" ]
+	_in_ipi="$(ocks_ipv4_to_int "$_in_ip")"
+	_in_neti="$(ocks_ipv4_to_int "$_in_net")"
+	_in_shift=$(( 32 - _in_bits ))
+	[ "$(( _in_ipi >> _in_shift ))" -eq "$(( _in_neti >> _in_shift ))" ]
 }
 
 # Decompose IPv4 start-end range into exact minimal CIDRs (required for ipset hash:net)
@@ -285,13 +289,13 @@ ocks_valid_ipv6() {
 	_dc="$(printf '%s' "$_v6" | awk -F '::' '{print NF-1}')"
 	[ "$_dc" -le 1 ] || return 1
 	if [ "$_dc" -eq 1 ]; then
-		_left="${_v6%%::*}"
-		_right="${_v6#*::}"
-		_lc=0
-		_rc=0
-		[ -n "$_left" ] && _lc="$(printf '%s' "$_left" | awk -F ':' '{print NF}')"
-		[ -n "$_right" ] && _rc="$(printf '%s' "$_right" | awk -F ':' '{print NF}')"
-		[ "$(( _lc + _rc ))" -le 7 ] || return 1
+		_v6_left="${_v6%%::*}"
+		_v6_right="${_v6#*::}"
+		_v6_lc=0
+		_v6_rc=0
+		[ -n "$_v6_left" ] && _v6_lc="$(printf '%s' "$_v6_left" | awk -F ':' '{print NF}')"
+		[ -n "$_v6_right" ] && _v6_rc="$(printf '%s' "$_v6_right" | awk -F ':' '{print NF}')"
+		[ "$(( _v6_lc + _v6_rc ))" -le 7 ] || return 1
 	else
 		_gc="$(printf '%s' "$_v6" | awk -F ':' '{print NF}')"
 		[ "$_gc" -eq 8 ] || return 1
@@ -338,7 +342,7 @@ ocks_valid_iface() {
 	_if="${1:-}"
 	[ -n "$_if" ] && [ "${#_if}" -le 15 ] || return 1
 	case "$_if" in
-		.*|..|*[!A-Za-z0-9_.:@-]*) return 1 ;;
+		.*|*[!A-Za-z0-9_.:@-]*) return 1 ;;
 	esac
 	return 0
 }
@@ -357,19 +361,18 @@ ocks_valid_hostname() {
 }
 
 ocks_valid_url() {
-	_u="${1:-}"
-	[ -n "$_u" ] && [ "${#_u}" -le 1024 ] || return 1
-	case "$_u" in
+	_url_in="${1:-}"
+	[ -n "$_url_in" ] && [ "${#_url_in}" -le 1024 ] || return 1
+	case "$_url_in" in
 		http://*|https://*) ;;
 		*) return 1 ;;
 	esac
-	case "$_u" in
-		*[\'\"\`\$\;\|\\\<\>[[:space:]]]*) return 1 ;;
+	case "$_url_in" in
+		*'$'*|*'"'*|*"'"*|*'`'*|*';'*|*'|'*|*'<'*|*'>'*|*'\\'*|*[[:space:]]*) return 1 ;;
 	esac
-	# Strip scheme and verify host/path characters portably (POSIX ERE: `]` first in bracket expression)
-	_rest="${_u#*://}"
-	[ -n "$_rest" ] || return 1
-	printf '%s' "$_rest" | grep -Eq '^[]A-Za-z0-9._~:/?#@!$&()*+,;=%[-]+$'
+	_url_rest="${_url_in#*://}"
+	[ -n "$_url_rest" ] || return 1
+	printf '%s' "$_url_rest" | grep -Eq '^[]A-Za-z0-9._~:/?#@!$&()*+,;=%[-]+$'
 }
 
 ocks_valid_safe_path() {
@@ -379,8 +382,11 @@ ocks_valid_safe_path() {
 		/*) ;;
 		*) return 1 ;;
 	esac
+	_nl="$(printf '\nX')"
+	_nl="${_nl%X}"
+	_cr="$(printf '\r')"
 	case "$_path" in
-		*..*|*[\'\"\`\$\;\|\&\<\>\\\n\r]*) return 1 ;;
+		*..*|*'$'*|*'"'*|*"'"*|*'`'*|*';'*|*'&'*|*'|'*|*'<'*|*'>'*|*'\\'*|*"$_nl"*|*"$_cr"*) return 1 ;;
 	esac
 	case "$_path" in
 		/etc/openclash*|/etc/config/*|/etc/ssl/*|/tmp/*|/var/*|"${OCKS_ROOT}"/etc/*|"${OCKS_ROOT}"/tmp/*|"${OCKS_ROOT}"/var/*)
@@ -410,11 +416,12 @@ ocks_json_escape() {
 }
 
 ocks_redact_sensitive() {
+	# Portable POSIX sed (no GNU-only /i modifier; works identically on BusyBox, BSD/macOS, and GNU sed)
 	printf '%s' "${1:-}" | sed -E \
-		-e 's/(Authorization:[[:space:]]*Bearer[[:space:]]+)[^"'\''[:space:]]+/\1[REDACTED]/gi' \
-		-e 's/((api_secret|dashboard_password|secret|password|passwd|bot_token|webhook_token|sendkey|bark_key|oix_token|token)[[:space:]]*[=:][[:space:]]*['\''"]?)[^'\''"[:space:],;}]+/\1[REDACTED]/gi' \
-		-e 's#(https?://[^/[:space:]]*(bot[0-9]+:|webhook|send|push|bark)[^[:space:]"'\'']*)#[REDACTED_WEBHOOK_URL]#gi' \
-		-e 's#(https?://)[^/@[:space:]]+:[^/@[:space:]]+@#\1[REDACTED_AUTH]@#gi'
+		-e 's/([Bb]earer[[:space:]]+)[^"'\''[:space:]]+/\1[REDACTED]/g' \
+		-e 's/((api_secret|dashboard_password|secret|password|passwd|bot_token|webhook_token|sendkey|bark_key|oix_token|token)[[:space:]]*[=:][[:space:]]*['\''"]?)[^'\''"[:space:],;}]+/\1[REDACTED]/g' \
+		-e 's#(https?://[^/[:space:]]*/(bot[0-9]+:|webhook|send|push|bark)[^[:space:]"'\'']*)#[REDACTED_WEBHOOK_URL]#g' \
+		-e 's#(https?://)[^/@[:space:]]+:[^/@[:space:]]+@#\1[REDACTED_AUTH]@#g'
 }
 
 # ---------------------------------------------------------------------------
@@ -677,6 +684,56 @@ ocks_uci_add_list() {
 	{ print $0 }
 	END { append_item() }
 	' "$_file" > "$_tmp" && mv "$_tmp" "$_file"
+}
+
+# Batch-extract all `device` sections in a single awk pass for O(N) 100+ device performance
+# Output columns (tab-separated):
+# prio \t sec \t enabled \t name \t match_type \t target \t manual_block \t direct_internet \t ipv4_protect \t ipv6_protect
+ocks_uci_dump_devices_tsv() {
+	_now_ep="${1:-0}"
+	_ocks_parse_uci_file "openclash-killswitch" | awk -F '\t' -v now_ep="$_now_ep" '
+	$1 == "SECTION" && $2 == "device" {
+		d_order[++nd] = $3
+		d_en[$3] = "1"; d_name[$3] = $3; d_mtype[$3] = "ipv4"
+		d_prio[$3] = 100; d_mblk[$3] = "0"; d_dir[$3] = "0"
+		d_v4[$3] = "inherit"; d_v6[$3] = "inherit"
+	}
+	$1 == "OPTION" && $2 == "device" {
+		s = $3; k = $5; v = $6
+		if (k == "enabled") d_en[s] = v
+		else if (k == "name") d_name[s] = v
+		else if (k == "match_type") d_mtype[s] = v
+		else if (k == "target") d_tgt[s] = v
+		else if (k == "group") d_grp[s] = v
+		else if (k == "priority" && v ~ /^[0-9]+$/) d_prio[s] = v + 0
+		else if (k == "manual_block") d_mblk[s] = v
+		else if (k == "direct_internet") d_dir[s] = v
+		else if (k == "ipv4_protect") d_v4[s] = v
+		else if (k == "ipv6_protect") d_v6[s] = v
+		else if (k == "schedule_profile") d_sched[s] = v
+	}
+	$1 == "OPTION" && $2 == "device_group" && $5 == "manual_block" {
+		grp_mblk[$3] = $6
+	}
+	$1 == "OPTION" && $2 == "schedule" {
+		if ($5 == "enabled") sch_en[$3] = $6
+		else if ($5 == "mode") sch_mode[$3] = $6
+		else if ($5 == "temp_until") sch_until[$3] = $6 + 0
+	}
+	END {
+		for (i = 1; i <= nd; i++) {
+			s = d_order[i]
+			mb = d_mblk[s]
+			g = d_grp[s]
+			if (g != "" && grp_mblk[g] == "1") mb = "1"
+			sc = d_sched[s]
+			if (sc != "" && sch_en[sc] == "1" && sch_mode[sc] == "temp_block") {
+				if (sch_until[sc] == 0 || now_ep < sch_until[sc]) mb = "1"
+			}
+			printf "%06d\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
+				d_prio[s], s, d_en[s], d_name[s], d_mtype[s], d_tgt[s], mb, d_dir[s], d_v4[s], d_v6[s]
+		}
+	}' | sort -n
 }
 
 ocks_uci_commit() {
