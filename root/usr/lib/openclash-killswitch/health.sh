@@ -96,8 +96,25 @@ ocks_check_local_tcp_port() {
 	return 1
 }
 
+# Select an active local OpenClash proxy URI (SOCKS5 -> Mixed -> HTTP).
+# Always returns a local 127.0.0.1 OpenClash proxy URI; never falls back to direct WAN!
+ocks_resolve_proxy_uri() {
+	_rp_socks="${1:-7891}"
+	_rp_mixed="${2:-7893}"
+	_rp_http="${3:-7890}"
+	if ocks_valid_port "$_rp_socks" && ocks_check_local_tcp_port "$_rp_socks"; then
+		printf 'socks5h://127.0.0.1:%s' "$_rp_socks"
+	elif ocks_valid_port "$_rp_mixed" && ocks_check_local_tcp_port "$_rp_mixed"; then
+		printf 'socks5h://127.0.0.1:%s' "$_rp_mixed"
+	elif ocks_valid_port "$_rp_http" && ocks_check_local_tcp_port "$_rp_http"; then
+		printf 'http://127.0.0.1:%s' "$_rp_http"
+	else
+		printf 'socks5h://127.0.0.1:%s' "${_rp_socks:-7891}"
+	fi
+}
+
 # Execute an HTTP/HTTPS request STRICTLY through the local OpenClash proxy (never direct WAN!)
-# Outputs: http_code \t latency_ms \t body_snippet
+# Outputs: http_code \t latency_ms \t body_or_error_snippet
 ocks_proxy_http_probe() {
 	_proxy_uri="$1"
 	_url="$2"
@@ -124,6 +141,7 @@ ocks_proxy_http_probe() {
 	}
 
 	_body_tmp="${OCKS_RUN_DIR}/probe_body.$$"
+	_err_tmp="${OCKS_RUN_DIR}/probe_err.$$"
 	set -- -sS --proxy "$_proxy_uri" -m "$_timeout" --connect-timeout "$_timeout" -o "$_body_tmp" -w '%{http_code}\t%{time_total}'
 	if [ "$_tls_verify" = "0" ] && [ "$(ocks_uci_get openclash-killswitch global mode "strict")" != "strict" ]; then
 		set -- "$@" -k
@@ -131,18 +149,25 @@ ocks_proxy_http_probe() {
 		set -- "$@" --cacert "$_ca_bundle"
 	fi
 
-	_meta="$(curl "$@" "$_url" 2>/dev/null || printf '000\t0')"
+	_curl_rc=0
+	_meta="$(curl "$@" "$_url" 2>"$_err_tmp")" || _curl_rc=$?
+	[ -z "$_meta" ] && _meta="$(printf '000\t0')"
 	_code="$(printf '%s' "$_meta" | awk -F '\t' '{print $1}')"
 	_sec="$(printf '%s' "$_meta" | awk -F '\t' '{print $2}')"
 	_ms="$(awk -v s="${_sec:-0}" 'BEGIN { printf "%d", (s * 1000) }')"
-	_snip="$(head -c 256 "$_body_tmp" 2>/dev/null | tr '\r\n\t' '   ')"
-	rm -f "$_body_tmp" 2>/dev/null || true
+	if [ "$_code" = "000" ] || [ -z "$_code" ]; then
+		_err_msg="$(head -c 160 "$_err_tmp" 2>/dev/null | tr '\r\n\t"' '    ')"
+		_snip="curl_rc=${_curl_rc}${_err_msg:+: ${_err_msg}}"
+	else
+		_snip="$(head -c 256 "$_body_tmp" 2>/dev/null | tr '\r\n\t' '   ')"
+	fi
+	rm -f "$_body_tmp" "$_err_tmp" 2>/dev/null || true
 
 	printf '%s\t%s\t%s\n' "$_code" "$_ms" "$_snip"
 	[ "$_code" != "000" ] && [ -n "$_code" ]
 }
 
-# Query public exit IPv4 & IPv6 STRICTLY over OpenClash SOCKS5h proxy and validate against whitelist!
+# Query public exit IPv4 & IPv6 STRICTLY over OpenClash SOCKS5h/Mixed proxy and validate against whitelist!
 # Note: Explicitly documented as periodic exit verification, not per-packet cryptographic proof.
 ocks_check_exit_ip() {
 	_profile="${1:-default_exit}"
@@ -151,7 +176,9 @@ ocks_check_exit_ip() {
 
 	_oc="$(ocks_oc_get_env)"
 	_socks_port="$(printf '%s\n' "$_oc" | awk -F= '$1=="socks_port"{print $2}')"
-	_proxy_uri="socks5h://127.0.0.1:${_socks_port}"
+	_mixed_port="$(printf '%s\n' "$_oc" | awk -F= '$1=="mixed_port"{print $2}')"
+	_http_port="$(printf '%s\n' "$_oc" | awk -F= '$1=="http_port"{print $2}')"
+	_proxy_uri="$(ocks_resolve_proxy_uri "$_socks_port" "$_mixed_port" "$_http_port")"
 
 	_ex_en="$(ocks_uci_get openclash-killswitch "$_profile" enabled "0")"
 	_ex_mode="$(ocks_uci_get openclash-killswitch "$_profile" mode "unrestricted")"
@@ -364,10 +391,14 @@ _ocks_run_single_method() {
 			fi
 			;;
 		local_port)
-			if ocks_check_local_tcp_port "$_socks_port" || ocks_check_local_tcp_port "$_mixed_port" || ocks_check_local_tcp_port "$_redir_port"; then
-				printf 'local_port\t1\t15\t0\t本地代理端口监听正常 (%s/%s)\n' "$_socks_port" "$_mixed_port"
+			_open_list=""
+			ocks_check_local_tcp_port "$_socks_port" && _open_list="${_open_list:+${_open_list}/}${_socks_port}"
+			ocks_check_local_tcp_port "$_mixed_port" && _open_list="${_open_list:+${_open_list}/}${_mixed_port}"
+			ocks_check_local_tcp_port "$_redir_port" && _open_list="${_open_list:+${_open_list}/}${_redir_port}"
+			if [ -n "$_open_list" ]; then
+				printf 'local_port\t1\t15\t0\t本地代理端口监听正常 (%s)\n' "$_open_list"
 			else
-				printf 'local_port\t0\t15\t0\t本地代理监听端口已关闭 (%s)\n' "$_socks_port"
+				printf 'local_port\t0\t15\t0\t本地代理监听端口已关闭 (%s/%s)\n' "$_socks_port" "$_mixed_port"
 			fi
 			;;
 		mihomo_api|node_status)
@@ -384,18 +415,36 @@ _ocks_run_single_method() {
 			fi
 			;;
 		socks5_connect|socks5_https|https_request|target_reach)
-			_out="$(ocks_proxy_http_probe "socks5h://127.0.0.1:${_socks_port}" "$_purl" "$_timeout" "$_tls_v" "$_ca" || true)"
+			_p_uri="$(ocks_resolve_proxy_uri "$_socks_port" "$_mixed_port" "$_http_port")"
+			_out="$(ocks_proxy_http_probe "$_p_uri" "$_purl" "$_timeout" "$_tls_v" "$_ca" || true)"
 			_code="$(printf '%s' "$_out" | awk -F '\t' '{print $1}')"
 			_lat="$(printf '%s' "$_out" | awk -F '\t' '{print $2}')"
 			_body="$(printf '%s' "$_out" | awk -F '\t' '{print $3}')"
 			if [ "$_code" = "000" ] && [ -n "$_burl" ] && [ "$_burl" != "$_purl" ]; then
-				_out="$(ocks_proxy_http_probe "socks5h://127.0.0.1:${_socks_port}" "$_burl" "$_timeout" "$_tls_v" "$_ca" || true)"
+				_out="$(ocks_proxy_http_probe "$_p_uri" "$_burl" "$_timeout" "$_tls_v" "$_ca" || true)"
 				_code="$(printf '%s' "$_out" | awk -F '\t' '{print $1}')"
 				_lat="$(printf '%s' "$_out" | awk -F '\t' '{print $2}')"
 				_body="$(printf '%s' "$_out" | awk -F '\t' '{print $3}')"
 			fi
+			# If socks_port failed (e.g. SOCKS5 auth or disabled), try local mixed-port (still strictly via OpenClash!)
+			if [ "$_code" = "000" ] && ocks_valid_port "$_mixed_port" && ocks_check_local_tcp_port "$_mixed_port"; then
+				if [ "$_p_uri" != "socks5h://127.0.0.1:${_mixed_port}" ]; then
+					_p_uri="socks5h://127.0.0.1:${_mixed_port}"
+					_out="$(ocks_proxy_http_probe "$_p_uri" "$_purl" "$_timeout" "$_tls_v" "$_ca" || true)"
+					_code="$(printf '%s' "$_out" | awk -F '\t' '{print $1}')"
+					_lat="$(printf '%s' "$_out" | awk -F '\t' '{print $2}')"
+					_body="$(printf '%s' "$_out" | awk -F '\t' '{print $3}')"
+				fi
+				if [ "$_code" = "000" ]; then
+					_p_uri="http://127.0.0.1:${_mixed_port}"
+					_out="$(ocks_proxy_http_probe "$_p_uri" "$_purl" "$_timeout" "$_tls_v" "$_ca" || true)"
+					_code="$(printf '%s' "$_out" | awk -F '\t' '{print $1}')"
+					_lat="$(printf '%s' "$_out" | awk -F '\t' '{print $2}')"
+					_body="$(printf '%s' "$_out" | awk -F '\t' '{print $3}')"
+				fi
+			fi
 			if [ "$_code" = "000" ] || [ -z "$_code" ]; then
-				printf '%s\t0\t20\t0\t经 SOCKS5 代理连接探测目标超时或失败\n' "$_m"
+				printf '%s\t0\t20\t0\t经本地代理 (%s) 探测失败: %s\n' "$_m" "$_p_uri" "${_body:-超时或连接失败}"
 			elif [ -n "$_exp_code" ] && [ "$_exp_code" != "any" ] && [ "$_code" != "$_exp_code" ]; then
 				printf '%s\t0\t20\t%s\tHTTP 状态码不匹配 (实际=%s 预期=%s)\n' "$_m" "$_lat" "$_code" "$_exp_code"
 			elif [ -n "$_exp_body" ] && ! printf '%s' "$_body" | grep -Fq -- "$_exp_body"; then
@@ -403,7 +452,7 @@ _ocks_run_single_method() {
 			elif [ "${_lat:-0}" -gt "$_max_lat" ]; then
 				printf '%s\t0\t20\t%s\t代理探测延迟超阈值 (%sms > %sms)\n' "$_m" "$_lat" "$_lat" "$_max_lat"
 			else
-				printf '%s\t1\t20\t%s\tSOCKS5 HTTPS 探测通过 (HTTP %s, %sms)\n' "$_m" "$_lat" "$_code" "$_lat"
+				printf '%s\t1\t20\t%s\t代理 HTTPS 探测通过 (%s, HTTP %s, %sms)\n' "$_m" "$_lat" "$_p_uri" "$_code" "$_lat"
 			fi
 			;;
 		http_proxy)

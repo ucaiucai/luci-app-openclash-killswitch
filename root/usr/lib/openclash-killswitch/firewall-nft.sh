@@ -435,7 +435,7 @@ ocks_fw_nft_check_integrity() {
 ocks_fw_nft_counters() {
 	nft list table inet "$OCKS_NFT_TABLE" 2>/dev/null | awk '
 	/counter packets [0-9]+ bytes [0-9]+/ {
-		pkts = 0; bytes = 0; cmt = "rule"
+		pkts = 0; bytes = 0; cmt = ""
 		for (i = 1; i <= NF; i++) {
 			if ($i == "packets") pkts = $(i+1)
 			if ($i == "bytes") bytes = $(i+1)
@@ -444,7 +444,7 @@ ocks_fw_nft_counters() {
 				gsub(/"/, "", cmt)
 			}
 		}
-		printf "%s\t%s\t%s\n", cmt, pkts, bytes
+		if (cmt ~ /^ocks_cnt_/) printf "%s\t%s\t%s\n", cmt, pkts, bytes
 	}'
 }
 

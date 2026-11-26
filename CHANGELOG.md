@@ -5,6 +5,12 @@
 - `MINOR`：向后兼容的新增防火墙后端特性、检测协议、通知渠道或 LuCI 页面。
 - `PATCH`：安全加固、缺陷修复与性能优化。
 
+## [1.0.0-r3] - 2026-11-26
+
+### Fixed
+- **BUG-015**：健康检测 `socks5_https` 与公网出口 IP 探测新增本地代理端口自动选择与回退（`socks_port -> mixed_port (SOCKS5h / HTTP) -> http_port`，严格绑定本地 OpenClash 端口，绝不直连），并保留 `curl` 退出码与错误摘要便于排查；`local_port` 展示实际监听端口列表。
+- 诊断页 nftables 计数器过滤未命名占位 `rule` 行，仅展示带 `ocks_cnt_` 标记的防泄漏统计项。
+
 ## [1.0.0-r2] - 2026-11-26
 
 ### Fixed
