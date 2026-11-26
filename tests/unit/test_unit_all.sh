@@ -302,6 +302,12 @@ assert_fail "Claude 出口 IP 漂移不在锁定白名单时立即触发熔断" 
 ocks_uci_add_list openclash-killswitch claude allowed_exit_ips "66.167.10.102"
 assert_ok "Claude 出口 IP 命中白名单时校验通过" ocks_claude_check 1
 
+printf '{"proxies":{"Proxy":{"type":"Selector","now":"美国 Grande&RCN 66.167.10.102 · 主线"}}}\n' > "${SANDBOX}/claude_mock_api/_proxies.json"
+ocks_uci_set openclash-killswitch claude lock_proxy_node "1"
+ocks_uci_add_list openclash-killswitch claude allowed_nodes "美国 Grande&RCN 66.167.10.102 · 主线"
+assert_ok "Claude 锁定含空格与特殊字符的节点名校验通过 (BUG-020)" ocks_claude_check 1
+ocks_uci_set openclash-killswitch claude lock_proxy_node "0"
+
 printf '{"connections":[{"id":"cl-leak-1","metadata":{"sourceIP":"192.168.1.100","destinationIP":"160.79.104.10","host":"api.anthropic.com"},"chains":["DIRECT"]}]}\n' > "${SANDBOX}/claude_mock_api/_connections.json"
 assert_fail "rule 模式下受保护设备访问 api.anthropic.com 命中 DIRECT 时立即强杀并熔断" ocks_claude_check 1
 

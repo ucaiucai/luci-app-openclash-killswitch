@@ -295,16 +295,15 @@ ocks_claude_check() {
 		fi
 	fi
 
-	# 4. Pinned proxy node check
+	# 4. Pinned proxy node check (line-by-line match; node names frequently contain spaces/symbols!)
 	if [ "$_lock_node" = "1" ]; then
 		_allow_nodes="$(ocks_uci_get_list openclash-killswitch claude allowed_nodes)"
 		if [ -n "$_allow_nodes" ]; then
 			_n_match=0
-			for _an in $_allow_nodes; do
-				if [ "$_anode" = "$_an" ] || [ "$_leaf" = "$_an" ]; then
-					_n_match=1; break
-				fi
-			done
+			if { [ -n "$_anode" ] && printf '%s\n' "$_allow_nodes" | grep -Fxq -- "$_anode"; } || \
+			   { [ -n "$_leaf" ] && printf '%s\n' "$_allow_nodes" | grep -Fxq -- "$_leaf"; }; then
+				_n_match=1
+			fi
 			if [ "$_n_match" -eq 0 ]; then
 				_ok=0
 				_node_ok=0
