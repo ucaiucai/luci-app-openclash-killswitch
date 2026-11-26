@@ -47,6 +47,14 @@
 			"path": "openclash-killswitch/policies"
 		}
 	},
+	"admin/services/openclash-killswitch/claude": {
+		"title": "Claude 专项防护",
+		"order": 45,
+		"action": {
+			"type": "view",
+			"path": "openclash-killswitch/claude"
+		}
+	},
 	"admin/services/openclash-killswitch/health": {
 		"title": "健康检测与出口 IP",
 		"order": 50,

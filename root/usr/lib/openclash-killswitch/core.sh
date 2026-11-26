@@ -9,7 +9,7 @@ _OCKS_CORE_LOADED=1
 
 # shellcheck disable=SC2034
 {
-OCKS_VERSION="1.0.0"
+OCKS_VERSION="1.1.0"
 OCKS_PKG_NAME="luci-app-openclash-killswitch"
 OCKS_SERVICE_NAME="openclash-killswitch"
 

@@ -15,6 +15,8 @@ _OCKS_HEALTH_LOADED=1
 . "${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}/openclash.sh"
 # shellcheck source=firewall.sh
 . "${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}/firewall.sh"
+# shellcheck source=claude.sh
+. "${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}/claude.sh"
 
 OCKS_EXIT_CACHE_FILE="${OCKS_RUN_DIR}/exit_ip_cache.env"
 OCKS_EXIT_PENDING_CONFIRM_FILE="${OCKS_RUN_DIR}/exit_ip_pending_confirm"
@@ -517,6 +519,18 @@ _ocks_run_single_method() {
 				printf 'fw_integrity\t0\t30\t0\t检测到防火墙防泄漏规则缺失或顺序异常\n'
 			fi
 			;;
+		claude_guard)
+			_cg_res="$(ocks_claude_check 0 || true)"
+			_cg_ok="$(printf '%s\n' "$_cg_res" | awk -F= '$1=="compliant"{print $2}')"
+			_cg_rsn="$(printf '%s\n' "$_cg_res" | awk -F= '$1=="reason"{sub(/^reason=/,""); print}')"
+			_cg_cc="$(printf '%s\n' "$_cg_res" | awk -F= '$1=="country"{print $2}')"
+			_cg_ip="$(printf '%s\n' "$_cg_res" | awk -F= '$1=="exit_ip"{print $2}')"
+			if [ "$_cg_ok" = "1" ]; then
+				printf 'claude_guard\t1\t30\t0\tClaude 防封合规通过 (%s %s)\n' "${_cg_cc:-OK}" "${_cg_ip}"
+			else
+				printf 'claude_guard\t0\t30\t0\t%s\n' "${_cg_rsn:-Claude 防封合规校验失败}"
+			fi
+			;;
 		*)
 			printf '%s\t0\t10\t0\t未知检测方法\n' "$_m"
 			;;
@@ -554,6 +568,14 @@ ocks_health_run_profile() {
 		case " $_methods " in
 			*" exit_ip "*) ;;
 			*) _methods="$_methods exit_ip" ;;
+		esac
+	fi
+
+	# Always append claude_guard check when Claude Guard is enabled
+	if [ "$(ocks_uci_get openclash-killswitch claude enabled "0")" = "1" ]; then
+		case " $_methods " in
+			*" claude_guard "*) ;;
+			*) _methods="$_methods claude_guard" ;;
 		esac
 	fi
 

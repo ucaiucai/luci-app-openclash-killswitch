@@ -12,7 +12,9 @@
 					"get_stats",
 					"get_logs",
 					"get_rules",
-					"export_config"
+					"export_config",
+					"get_claude_status",
+					"generate_claude_rules"
 				]
 			},
 			"uci": [
@@ -31,7 +33,10 @@
 					"safe_apply",
 					"clear_stats",
 					"save_custom_presets",
-					"import_config"
+					"import_config",
+					"check_claude",
+					"lock_claude_exit_ip",
+					"lock_claude_node"
 				]
 			},
 			"uci": [

@@ -28,12 +28,18 @@
         "anthropic.com",
         "console.anthropic.com",
         "api.anthropic.com",
-        "statsig.anthropic.com"
+        "platform.claude.com",
+        "docs.anthropic.com",
+        "statsig.anthropic.com",
+        "a-cdn.anthropic.com",
+        "servd-anthropic-website.b-cdn.net"
       ],
       "domain_suffixes": [
         "claude.ai",
         "anthropic.com",
-        "claudeusercontent.com"
+        "claudeusercontent.com",
+        "claude.com",
+        "clau.de"
       ],
       "cidrs_v4": ["160.79.104.0/23"],
       "cidrs_v6": ["2607:6bc0::/48"],
@@ -45,18 +51,24 @@
       "name_en": "Claude Code CLI & SDK",
       "scope": "domain_app",
       "strict_safe": false,
-      "description": "覆盖 Claude Code CLI 登录鉴权、模型推理 API、遥测与包更新相关域名（建议开发机启用设备级全流量保护）。",
+      "description": "覆盖 Claude Code CLI 登录鉴权、模型推理 API、MCP 代理与遥测相关域名（建议开发机启用设备级全流量保护并配合 Claude 专项防护）。",
       "domains": [
         "api.anthropic.com",
         "console.anthropic.com",
         "claude.ai",
+        "code.claude.com",
+        "platform.claude.com",
+        "mcp-proxy.anthropic.com",
         "statsig.anthropic.com",
+        "a-cdn.anthropic.com",
         "sentry.io"
       ],
       "domain_suffixes": [
         "anthropic.com",
         "claude.ai",
-        "claudeusercontent.com"
+        "claudeusercontent.com",
+        "claude.com",
+        "clau.de"
       ],
       "cidrs_v4": ["160.79.104.0/23"],
       "cidrs_v6": ["2607:6bc0::/48"],

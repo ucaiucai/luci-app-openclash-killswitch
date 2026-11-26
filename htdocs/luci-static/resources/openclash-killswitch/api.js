@@ -133,6 +133,37 @@ return baseclass.extend({
 		expect: {}
 	}),
 
+	getClaudeStatus: rpc.declare({
+		object: 'openclash-killswitch',
+		method: 'get_claude_status',
+		expect: {}
+	}),
+
+	checkClaude: rpc.declare({
+		object: 'openclash-killswitch',
+		method: 'check_claude',
+		expect: {}
+	}),
+
+	lockClaudeExitIp: rpc.declare({
+		object: 'openclash-killswitch',
+		method: 'lock_claude_exit_ip',
+		expect: {}
+	}),
+
+	lockClaudeNode: rpc.declare({
+		object: 'openclash-killswitch',
+		method: 'lock_claude_node',
+		expect: {}
+	}),
+
+	generateClaudeRules: rpc.declare({
+		object: 'openclash-killswitch',
+		method: 'generate_claude_rules',
+		params: ['group'],
+		expect: {}
+	}),
+
 	formatDuration: function(sec) {
 		var s = parseInt(sec || 0, 10);
 		if (isNaN(s) || s <= 0) return '0 秒';

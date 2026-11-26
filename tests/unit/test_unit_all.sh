@@ -275,6 +275,43 @@ _nft_mix="$(ocks_fw_nft_render 0)"
 printf '%s' "$_nft_mix" | grep -q 'meta l4proto { udp, icmp } oifname "utun" meta mark 0x162 counter return comment "ocks_cnt_l1_mix_v4_ok"'
 assert_eq "$?" "0" "fake-ip-mix 混合模式在 FORWARD 仅允许 UDP/ICMP 经 utun，禁止 TCP 绕过 REDIRECT"
 
+printf '\n=== 7. Claude / Claude Code 专项防封保护测试 (地区/IP/节点/零DIRECT) ===\n'
+ocks_uci_set openclash-killswitch claude enabled "1"
+ocks_uci_set openclash-killswitch claude block_unsupported_regions "1"
+ocks_uci_set openclash-killswitch claude audit_claude_direct "1"
+mkdir -p "${OCKS_RUN_DIR}/compiled" "${SANDBOX}/claude_mock_api"
+printf '192.168.1.100\n' > "${OCKS_RUN_DIR}/compiled/protected_v4.list"
+printf '{"version":"v1.19.0"}\n' > "${SANDBOX}/claude_mock_api/_version.json"
+printf '{"proxies":{"Proxy":{"type":"Selector","now":"US-Static-01"}}}\n' > "${SANDBOX}/claude_mock_api/_proxies.json"
+printf '{"connections":[{"id":"cn-1","metadata":{"sourceIP":"192.168.1.100","destinationIP":"223.5.5.5","host":"baidu.com"},"chains":["DIRECT"]}]}\n' > "${SANDBOX}/claude_mock_api/_connections.json"
+export OCKS_MOCK_API_DIR="${SANDBOX}/claude_mock_api"
+
+OCKS_MOCK_CLAUDE_GEOIP="$(printf 'ip=66.167.10.102\ncountry=US\nregion=California\ncity=San Jose\norg=AS12345 Example\nchecked_at=1790000000')"
+export OCKS_MOCK_CLAUDE_GEOIP
+assert_ok "Claude 合规美国出口 + rule 模式国内直连不误熔断" ocks_claude_check 1
+
+OCKS_MOCK_CLAUDE_GEOIP="$(printf 'ip=1.2.3.4\ncountry=HK\nregion=Hong Kong\ncity=Hong Kong\norg=AS9999 HK\nchecked_at=1790000000')"
+export OCKS_MOCK_CLAUDE_GEOIP
+assert_fail "Claude 出口漂移至不支持地区 (HK) 立即触发熔断" ocks_claude_check 1
+
+OCKS_MOCK_CLAUDE_GEOIP="$(printf 'ip=66.167.10.102\ncountry=US\nregion=California\ncity=San Jose\norg=AS12345 Example\nchecked_at=1790000000')"
+export OCKS_MOCK_CLAUDE_GEOIP
+ocks_uci_set openclash-killswitch claude lock_exit_ip "1"
+ocks_uci_add_list openclash-killswitch claude allowed_exit_ips "198.51.100.10"
+assert_fail "Claude 出口 IP 漂移不在锁定白名单时立即触发熔断" ocks_claude_check 1
+ocks_uci_add_list openclash-killswitch claude allowed_exit_ips "66.167.10.102"
+assert_ok "Claude 出口 IP 命中白名单时校验通过" ocks_claude_check 1
+
+printf '{"connections":[{"id":"cl-leak-1","metadata":{"sourceIP":"192.168.1.100","destinationIP":"160.79.104.10","host":"api.anthropic.com"},"chains":["DIRECT"]}]}\n' > "${SANDBOX}/claude_mock_api/_connections.json"
+assert_fail "rule 模式下受保护设备访问 api.anthropic.com 命中 DIRECT 时立即强杀并熔断" ocks_claude_check 1
+
+_cl_rules="$(ocks_claude_generate_openclash_rules "Claude-US")"
+printf '%s' "$_cl_rules" | grep -q 'DOMAIN-SUFFIX,claude.ai,Claude-US' && \
+	printf '%s' "$_cl_rules" | grep -q 'IP-CIDR,160.79.104.0/23,Claude-US,no-resolve'
+assert_eq "$?" "0" "OpenClash Claude 强制代理规则生成器输出完整域名与 IP-CIDR"
+
+unset OCKS_MOCK_CLAUDE_GEOIP OCKS_MOCK_API_DIR
+
 printf '\n=============================================\n'
 printf '单元测试汇总: PASS=%d | FAIL=%d\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]

@@ -88,4 +88,34 @@ if (cmd == 'direct') {
 	exit(0);
 }
 
+if (cmd == 'claude_direct') {
+	let c = load(getenv('OCKS_JH_CONNS'));
+	let raw = fs.readfile(getenv('OCKS_JH_PROT') || '') || '';
+	let prot = {};
+	for (let l in split(raw, '\n')) {
+		l = trim(l);
+		if (l != '')
+			prot[l] = true;
+	}
+	let conns = (type(c) == 'object' && type(c.connections) == 'array') ? c.connections : [];
+	let claude_host = /(^|\.)(claude\.ai|anthropic\.com|claudeusercontent\.com|clau\.de|claude\.com)$/i;
+	let claude_ip = /^(160\.79\.10[45]\.|2607:6bc0:)/i;
+	for (let x in conns) {
+		if (type(x) != 'object' || type(x.metadata) != 'object')
+			continue;
+		let sip = x.metadata.sourceIP || '';
+		if (!prot[sip])
+			continue;
+		let chains = (type(x.chains) == 'array') ? x.chains : [];
+		if (index(chains, 'DIRECT') < 0)
+			continue;
+		let host = x.metadata.host || '';
+		let dip = x.metadata.destinationIP || '';
+		if (!match(host, claude_host) && !match(dip, claude_ip))
+			continue;
+		print(clean(x.id), '\t', clean(sip), '\t', clean(host || dip), '\n');
+	}
+	exit(0);
+}
+
 exit(2);

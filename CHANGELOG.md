@@ -5,6 +5,16 @@
 - `MINOR`：向后兼容的新增防火墙后端特性、检测协议、通知渠道或 LuCI 页面。
 - `PATCH`：安全加固、缺陷修复与性能优化。
 
+## [1.1.0] - 2026-11-26
+
+### Added
+- **Claude / Claude Code 专项防封保护模块 (`claude.sh` + LuCI `Claude 专项防护` 独立页面 + CLI `claude` 子命令)**：
+  - **Claude 域名与 IP 零 DIRECT 实时审计**：即使 OpenClash 处于 `rule` 国内分流模式，只要受保护设备访问 `claude.ai`、`anthropic.com`、`claudeusercontent.com`、`clau.de`、`claude.com` 或 Anthropic IP 段（`160.79.104.0/23`、`2607:6bc0::/48`）命中 `DIRECT`，立即 `DELETE /connections/<id>` 强杀并触发熔断。
+  - **Anthropic 不支持地区漂移熔断**：严格经本地 OpenClash 代理探测出口 GeoIP（支持无 `jq` 的 `jsonfilter`/`awk` 解析与缓存），出口漂移至 `CN/HK/MO/RU/BY/KP/IR/SY/CU` 或允许国家白名单之外时立即熔断。
+  - **一键锁定当前出口 IP 与代理节点**：防止住宅/静态落地 IP 漂移或节点自动切换引发 Claude 账号风控。
+  - **OpenClash Claude 强制代理规则生成器**：在 LuCI 与 CLI 一键生成可粘贴至 OpenClash 自定义规则的完整 `DOMAIN-SUFFIX` + `IP-CIDR` / `IP-CIDR6` 规则片段。
+- 补全 `presets.json` 中 Claude 与 Claude Code 最新域名（`platform.claude.com`、`code.claude.com`、`docs.anthropic.com`、`mcp-proxy.anthropic.com`、`a-cdn.anthropic.com`、`clau.de` 等）。
+
 ## [1.0.0-r5] - 2026-11-26
 
 ### Fixed

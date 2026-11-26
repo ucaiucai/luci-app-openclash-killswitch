@@ -62,7 +62,12 @@ case "${1:-}" in
 	"safe_apply": { "action": "begin", "timeout": 60 },
 	"clear_stats": {},
 	"save_custom_presets": { "content": "" },
-	"import_config": { "content": "" }
+	"import_config": { "content": "" },
+	"get_claude_status": {},
+	"check_claude": {},
+	"lock_claude_exit_ip": {},
+	"lock_claude_node": {},
+	"generate_claude_rules": { "group": "Claude" }
 }
 EOF
 		;;
@@ -252,6 +257,32 @@ EOF
 					rm -f "$_tmp_imp"
 					printf '{"ok":false,"error":"validation_failed"}\n'
 				fi
+				;;
+
+			get_claude_status)
+				if [ ! -f "$OCKS_CLAUDE_STATUS_FILE" ]; then
+					ocks_claude_check 0 >/dev/null 2>&1 || true
+				fi
+				cat "$OCKS_CLAUDE_STATUS_FILE" 2>/dev/null || printf '{"enabled":false,"compliant":false,"status":"unknown"}\n'
+				;;
+
+			check_claude)
+				ocks_claude_check 1 >/dev/null 2>&1 || true
+				cat "$OCKS_CLAUDE_STATUS_FILE" 2>/dev/null || printf '{"enabled":false,"compliant":false,"status":"unknown"}\n'
+				;;
+
+			lock_claude_exit_ip)
+				ocks_claude_lock_current_ip || true
+				;;
+
+			lock_claude_node)
+				ocks_claude_lock_current_node || true
+				;;
+
+			generate_claude_rules)
+				_cgrp="$(_rpc_json_get "$PAYLOAD" "group" "Claude")"
+				_crules="$(ocks_claude_generate_openclash_rules "$_cgrp")"
+				printf '{"group":"%s","rules":"%s"}\n' "$(ocks_json_escape "$_cgrp")" "$(ocks_json_escape "$_crules")"
 				;;
 
 			*)

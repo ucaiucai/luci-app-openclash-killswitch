@@ -138,6 +138,8 @@ while [ "$#" -gt 0 ]; do
 				OPT_FILE="$1"
 			elif [ "$CMD" = "simulate" ] && [ -z "$OPT_SIM_MODE" ]; then
 				OPT_SIM_MODE="$1"
+			elif [ "$CMD" = "claude" ] && [ -z "$OPT_SIM_MODE" ]; then
+				OPT_SIM_MODE="$1"
 			else
 				printf '未知参数: %s\n' "$1" >&2
 				exit "$OCKS_EXIT_INVALID_ARGS"
@@ -505,6 +507,39 @@ case "$CMD" in
 		ocks_fw_apply_all "${FSM_DYN_BLOCKED:-1}" 0 || true
 		[ "$OPT_JSON" -eq 1 ] && printf '{"ok":true,"rolled_back":true}\n' || printf '已回滚至上一份安全配置快照。\n'
 		exit 0
+		;;
+
+	claude)
+		case "${OPT_SIM_MODE:-status}" in
+			status|check)
+				_force=0
+				[ "${OPT_SIM_MODE:-status}" = "check" ] && _force=1
+				ocks_claude_check "$_force" >/dev/null 2>&1
+				_crc=$?
+				if [ "$OPT_JSON" -eq 1 ]; then
+					cat "$OCKS_CLAUDE_STATUS_FILE" 2>/dev/null || printf '{}\n'
+				else
+					cat "$OCKS_CLAUDE_STATUS_FILE" 2>/dev/null || true
+				fi
+				exit "$_crc"
+				;;
+			lock-ip)
+				ocks_claude_lock_current_ip
+				exit $?
+				;;
+			lock-node)
+				ocks_claude_lock_current_node
+				exit $?
+				;;
+			rules)
+				ocks_claude_generate_openclash_rules "${OPT_GROUP:-Claude}"
+				exit 0
+				;;
+			*)
+				printf '用法: openclash-killswitch claude <status|check|lock-ip|lock-node|rules> [--group <name>] [--json]\n' >&2
+				exit "$OCKS_EXIT_INVALID_ARGS"
+				;;
+		esac
 		;;
 
 	*)
