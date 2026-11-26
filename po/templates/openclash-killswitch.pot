@@ -1,0 +1,70 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Project-Id-Version: luci-app-openclash-killswitch 1.0.0\n"
+
+msgid "OpenClash Kill Switch"
+msgstr ""
+
+msgid "运行状态仪表盘"
+msgstr ""
+
+msgid "全局与联动配置"
+msgstr ""
+
+msgid "设备与分组管理"
+msgstr ""
+
+msgid "流量策略与模板"
+msgstr ""
+
+msgid "健康检测与出口 IP"
+msgstr ""
+
+msgid "旁路由专项防护"
+msgstr ""
+
+msgid "告警与历史统计"
+msgstr ""
+
+msgid "诊断与故障模拟"
+msgstr ""
+
+msgid "紧急全局熔断"
+msgstr ""
+
+msgid "恢复检测并解封"
+msgstr ""
+
+msgid "立即检测"
+msgstr ""
+
+msgid "重载防火墙规则"
+msgstr ""
+
+msgid "已保护"
+msgstr ""
+
+msgid "已熔断"
+msgstr ""
+
+msgid "手动熔断"
+msgstr ""
+
+msgid "恢复检测中"
+msgstr ""
+
+msgid "初始化中"
+msgstr ""
+
+msgid "未启用"
+msgstr ""
+
+msgid "存在绕过风险"
+msgstr ""
+
+msgid "防火墙异常"
+msgstr ""
+
+msgid "配置异常"
+msgstr ""

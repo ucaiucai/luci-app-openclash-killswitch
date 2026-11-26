@@ -1,0 +1,32 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Project-Id-Version: luci-app-openclash-killswitch 1.0.0\n"
+"Language: zh_Hans\n"
+
+msgid "OpenClash Kill Switch"
+msgstr "OpenClash Kill Switch"
+
+msgid "运行状态仪表盘"
+msgstr "运行状态仪表盘"
+
+msgid "全局与联动配置"
+msgstr "全局与联动配置"
+
+msgid "设备与分组管理"
+msgstr "设备与分组管理"
+
+msgid "流量策略与模板"
+msgstr "流量策略与模板"
+
+msgid "健康检测与出口 IP"
+msgstr "健康检测与出口 IP"
+
+msgid "旁路由专项防护"
+msgstr "旁路由专项防护"
+
+msgid "告警与历史统计"
+msgstr "告警与历史统计"
+
+msgid "诊断与故障模拟"
+msgstr "诊断与故障模拟"

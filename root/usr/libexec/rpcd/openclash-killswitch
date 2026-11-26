@@ -1,0 +1,262 @@
+#!/bin/sh
+# shellcheck shell=sh
+# OpenClash Kill Switch - Minimal-Privilege rpcd ubus Backend Plugin
+# Strictly whitelisted methods and validated JSON arguments; zero arbitrary command execution!
+
+OCKS_LIB_DIR="${OCKS_LIB_DIR:-${OCKS_ROOT:-}/usr/lib/openclash-killswitch}"
+OCKS_BIN="${OCKS_BIN:-${OCKS_ROOT:-}/usr/bin/openclash-killswitch}"
+
+# shellcheck source=../../lib/openclash-killswitch/core.sh
+. "${OCKS_LIB_DIR}/core.sh"
+# shellcheck source=../../lib/openclash-killswitch/logging.sh
+. "${OCKS_LIB_DIR}/logging.sh"
+# shellcheck source=../../lib/openclash-killswitch/config.sh
+. "${OCKS_LIB_DIR}/config.sh"
+# shellcheck source=../../lib/openclash-killswitch/openclash.sh
+. "${OCKS_LIB_DIR}/openclash.sh"
+# shellcheck source=../../lib/openclash-killswitch/firewall.sh
+. "${OCKS_LIB_DIR}/firewall.sh"
+# shellcheck source=../../lib/openclash-killswitch/health.sh
+. "${OCKS_LIB_DIR}/health.sh"
+# shellcheck source=../../lib/openclash-killswitch/state-machine.sh
+. "${OCKS_LIB_DIR}/state-machine.sh"
+# shellcheck source=../../lib/openclash-killswitch/diagnostics.sh
+. "${OCKS_LIB_DIR}/diagnostics.sh"
+
+# Extract a simple string/int/bool field from JSON payload safely via jq or jsonfilter fallback
+_rpc_json_get() {
+	_json="$1"
+	_key="$2"
+	_def="${3:-}"
+	_val=""
+	if command -v jsonfilter >/dev/null 2>&1; then
+		_val="$(jsonfilter -s "$_json" -e "@.${_key}" 2>/dev/null || true)"
+	elif command -v jq >/dev/null 2>&1; then
+		_val="$(printf '%s' "$_json" | jq -r --arg k "$_key" '.[$k] // empty' 2>/dev/null || true)"
+	fi
+	if [ -n "$_val" ]; then
+		printf '%s' "$_val"
+	else
+		printf '%s' "$_def"
+	fi
+}
+
+case "${1:-}" in
+	list)
+		cat <<'EOF'
+{
+	"get_dashboard": {},
+	"discover_devices": {},
+	"get_presets": {},
+	"get_bypass_audit": {},
+	"generate_upstream_rules": { "platform": "openwrt_fw4" },
+	"get_stats": {},
+	"get_logs": { "category": "ALL", "level": "ALL", "device": "", "limit": 100 },
+	"get_rules": {},
+	"export_config": { "redact": true },
+	"control": { "action": "status", "target": "", "scope": "global" },
+	"test_health": { "profile": "default_hc" },
+	"whitelist_current_exit_ip": { "profile": "default_exit" },
+	"run_diagnostics": {},
+	"simulate": { "mode": "none" },
+	"safe_apply": { "action": "begin", "timeout": 60 },
+	"clear_stats": {},
+	"save_custom_presets": { "content": "" },
+	"import_config": { "content": "" }
+}
+EOF
+		;;
+
+	call)
+		METHOD="${2:-}"
+		PAYLOAD="$(cat 2>/dev/null || echo '{}')"
+		[ -z "$PAYLOAD" ] && PAYLOAD='{}'
+
+		case "$METHOD" in
+			get_dashboard)
+				ocks_fsm_load
+				ocks_fsm_write_state_json
+				_st_json="$(cat "$OCKS_STATE_FILE" 2>/dev/null || echo '{}')"
+				_hc_det="$(cat "${OCKS_RUN_DIR}/last_health_details.json" 2>/dev/null || echo '[]')"
+				_pc_json="$(cat "$OCKS_PENDING_CONFIRM_FILE" 2>/dev/null || echo '{"active":false}')"
+				_oc_env="$(ocks_oc_get_env | awk -F= '
+					BEGIN { printf "{"; f=1 }
+					$1 != "" && $1 != "api_secret" {
+						if (!f) printf ","
+						gsub(/"/, "\\\"", $2)
+						printf "\"%s\":\"%s\"", $1, $2
+						f=0
+					}
+					END { printf "}" }')"
+				printf '{"state":%s,"openclash":%s,"health_details":%s,"pending_confirm":%s}\n' \
+					"$_st_json" "$_oc_env" "$_hc_det" "$_pc_json"
+				;;
+
+			discover_devices)
+				"$OCKS_BIN" devices --json
+				;;
+
+			get_presets)
+				_builtin="$(cat "$OCKS_PRESETS_FILE" 2>/dev/null || echo '{"templates":[]}')"
+				_custom="$(cat "$OCKS_CUSTOM_PRESETS_FILE" 2>/dev/null || echo '{"templates":[]}')"
+				printf '{"builtin":%s,"custom":%s}\n' "$_builtin" "$_custom"
+				;;
+
+			get_bypass_audit)
+				ocks_bypass_audit_json
+				;;
+
+			generate_upstream_rules)
+				_plat="$(_rpc_json_get "$PAYLOAD" "platform" "openwrt_fw4")"
+				case "$_plat" in
+					openwrt_fw4|openwrt_fw3|routeros|pfsense|opnsense|unifi|generic) ;;
+					*) _plat="openwrt_fw4" ;;
+				esac
+				_rules="$(ocks_generate_upstream_rules "$_plat")"
+				printf '{"platform":"%s","rules":"%s"}\n' "$_plat" "$(ocks_json_escape "$_rules")"
+				;;
+
+			get_stats)
+				ocks_stats_query_json
+				;;
+
+			get_logs)
+				_cat="$(_rpc_json_get "$PAYLOAD" "category" "ALL")"
+				_lvl="$(_rpc_json_get "$PAYLOAD" "level" "ALL")"
+				_dev="$(_rpc_json_get "$PAYLOAD" "device" "")"
+				_lim="$(_rpc_json_get "$PAYLOAD" "limit" "100")"
+				ocks_valid_uint "$_lim" || _lim=100
+				_logs="$(ocks_logs_query "$_cat" "$_lvl" "$_dev" "$_lim" 1)"
+				printf '{"logs":%s}\n' "${_logs:-[]}"
+				;;
+
+			get_rules)
+				_cnt="$(ocks_fw_get_counters | awk -F '\t' 'BEGIN{printf "[";f=1} NF>=3{if(!f)printf ","; printf "{\"rule\":\"%s\",\"packets\":%s,\"bytes\":%s}",$1,$2,$3; f=0} END{printf "]"}')"
+				_rtxt="$(ocks_fw_dump_rules)"
+				printf '{"backend":"%s","integrity_ok":%s,"counters":%s,"rules_text":"%s"}\n' \
+					"$(ocks_detect_firewall_backend)" \
+					"$( ocks_fw_verify_integrity && echo true || echo false )" \
+					"${_cnt:-[]}" \
+					"$(ocks_json_escape "$_rtxt")"
+				;;
+
+			export_config)
+				_red="$(_rpc_json_get "$PAYLOAD" "redact" "true")"
+				_rflag=1
+				[ "$_red" = "false" ] || [ "$_red" = "0" ] && _rflag=0
+				_c="$(ocks_config_export "$_rflag" || true)"
+				printf '{"ok":true,"content":"%s"}\n' "$(ocks_json_escape "$_c")"
+				;;
+
+			control)
+				_act="$(_rpc_json_get "$PAYLOAD" "action" "status")"
+				_tgt="$(_rpc_json_get "$PAYLOAD" "target" "")"
+				_scp="$(_rpc_json_get "$PAYLOAD" "scope" "global")"
+				case "$_act" in
+					start|stop|reload)
+						"$OCKS_BIN" "$_act" --json
+						;;
+					check)
+						"$OCKS_BIN" check --json || true
+						;;
+					block|unblock)
+						if [ "$_scp" = "device" ] && ocks_valid_id "$_tgt"; then
+							"$OCKS_BIN" "$_act" --device "$_tgt" --json || true
+						elif [ "$_scp" = "group" ] && ocks_valid_id "$_tgt"; then
+							"$OCKS_BIN" "$_act" --group "$_tgt" --json || true
+						else
+							"$OCKS_BIN" "$_act" --json || true
+						fi
+						;;
+					teardown_confirmed)
+						"$OCKS_BIN" teardown --confirm-unprotected --json
+						;;
+					*)
+						printf '{"ok":false,"error":"invalid_action"}\n'
+						;;
+				esac
+				;;
+
+			test_health)
+				_prof="$(_rpc_json_get "$PAYLOAD" "profile" "default_hc")"
+				ocks_valid_id "$_prof" || _prof="default_hc"
+				"$OCKS_BIN" check --profile "$_prof" --json || true
+				;;
+
+			whitelist_current_exit_ip)
+				_prof="$(_rpc_json_get "$PAYLOAD" "profile" "default_exit")"
+				ocks_valid_id "$_prof" || _prof="default_exit"
+				"$OCKS_BIN" whitelist-exit-ip --profile "$_prof" --json || true
+				;;
+
+			run_diagnostics)
+				ocks_diagnostics_run "json"
+				;;
+
+			simulate)
+				_smode="$(_rpc_json_get "$PAYLOAD" "mode" "none")"
+				case "$_smode" in
+					none|clear|health_fail|port_closed|fw_missing|exit_ip_change)
+						"$OCKS_BIN" simulate "$_smode" --json
+						;;
+					*)
+						printf '{"ok":false,"error":"invalid_simulation_mode"}\n'
+						;;
+				esac
+				;;
+
+			safe_apply)
+				_sact="$(_rpc_json_get "$PAYLOAD" "action" "begin")"
+				_tmo="$(_rpc_json_get "$PAYLOAD" "timeout" "60")"
+				ocks_valid_uint "$_tmo" || _tmo=60
+				case "$_sact" in
+					begin)    "$OCKS_BIN" apply-safe --timeout "$_tmo" --json ;;
+					confirm)  "$OCKS_BIN" confirm --json ;;
+					rollback) "$OCKS_BIN" rollback --json ;;
+					*)        printf '{"ok":false,"error":"invalid_safe_apply_action"}\n' ;;
+				esac
+				;;
+
+			clear_stats)
+				ocks_stats_clear
+				printf '{"ok":true}\n'
+				;;
+
+			save_custom_presets)
+				_cnt_str="$(_rpc_json_get "$PAYLOAD" "content" "")"
+				ocks_ensure_dirs
+				mkdir -p "$OCKS_DATA_DIR" 2>/dev/null || true
+				_tmp_p="${OCKS_CUSTOM_PRESETS_FILE}.tmp.$$"
+				printf '%s\n' "$_cnt_str" > "$_tmp_p"
+				if command -v jq >/dev/null 2>&1 && ! jq empty "$_tmp_p" 2>/dev/null; then
+					rm -f "$_tmp_p"
+					printf '{"ok":false,"error":"invalid_json"}\n'
+				else
+					chmod 0600 "$_tmp_p" 2>/dev/null || true
+					mv "$_tmp_p" "$OCKS_CUSTOM_PRESETS_FILE"
+					printf '{"ok":true}\n'
+				fi
+				;;
+
+			import_config)
+				_uci_str="$(_rpc_json_get "$PAYLOAD" "content" "")"
+				ocks_ensure_dirs
+				_tmp_imp="${OCKS_RUN_DIR}/rpc_import.$$"
+				printf '%s\n' "$_uci_str" > "$_tmp_imp"
+				if ocks_config_import "$_tmp_imp"; then
+					rm -f "$_tmp_imp"
+					ocks_fsm_load
+					ocks_fw_apply_all "${FSM_DYN_BLOCKED:-1}" 0 >/dev/null 2>&1 || true
+					printf '{"ok":true}\n'
+				else
+					rm -f "$_tmp_imp"
+					printf '{"ok":false,"error":"validation_failed"}\n'
+				fi
+				;;
+
+			*)
+				printf '{"ok":false,"error":"unknown_method"}\n'
+				;;
+		esac
+		;;
+esac

@@ -1,0 +1,133 @@
+/* OpenClash Kill Switch - Responsive LuCI Stylesheet (Compatible with Bootstrap / Argon / Material) */
+.ocks-wrap {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	margin-bottom: 20px;
+}
+
+.ocks-banner {
+	padding: 12px 16px;
+	border-radius: 8px;
+	border-left: 4px solid #3b82f6;
+	background: rgba(59, 130, 246, 0.09);
+	font-size: 13px;
+	line-height: 1.55;
+}
+.ocks-banner-danger {
+	border-left-color: #dc2626;
+	background: rgba(220, 38, 38, 0.11);
+}
+.ocks-banner-warn {
+	border-left-color: #d97706;
+	background: rgba(217, 119, 6, 0.11);
+}
+.ocks-banner-ok {
+	border-left-color: #16a34a;
+	background: rgba(22, 163, 74, 0.10);
+}
+
+.ocks-header-bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 16px 18px;
+	border-radius: 10px;
+	border: 1px solid rgba(128, 128, 128, 0.22);
+	background: rgba(128, 128, 128, 0.04);
+}
+
+.ocks-badge {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 4px 12px;
+	border-radius: 999px;
+	font-weight: 600;
+	font-size: 13px;
+}
+.ocks-badge-protected { background: rgba(22, 163, 74, 0.16); color: #15803d; }
+.ocks-badge-blocked, .ocks-badge-manual_blocked, .ocks-badge-firewall_error, .ocks-badge-config_error {
+	background: rgba(220, 38, 38, 0.16);
+	color: #b91c1c;
+}
+.ocks-badge-recovering, .ocks-badge-initializing, .ocks-badge-bypass_risk, .ocks-badge-proxy_fault {
+	background: rgba(217, 119, 6, 0.17);
+	color: #b45309;
+}
+.ocks-badge-disabled, .ocks-badge-unknown {
+	background: rgba(107, 114, 128, 0.18);
+	color: #4b5563;
+}
+
+.ocks-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(235px, 1fr));
+	gap: 12px;
+}
+
+.ocks-card {
+	padding: 14px 16px;
+	border-radius: 8px;
+	border: 1px solid rgba(128, 128, 128, 0.2);
+	background: rgba(128, 128, 128, 0.03);
+}
+.ocks-card-label {
+	font-size: 12px;
+	opacity: 0.72;
+	margin-bottom: 4px;
+}
+.ocks-card-val {
+	font-size: 16px;
+	font-weight: 600;
+	word-break: break-all;
+}
+.ocks-card-sub {
+	font-size: 12px;
+	opacity: 0.75;
+	margin-top: 4px;
+}
+
+.ocks-btn-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: center;
+}
+
+.ocks-code {
+	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+	font-size: 12px;
+	line-height: 1.5;
+	padding: 12px;
+	border-radius: 6px;
+	border: 1px solid rgba(128, 128, 128, 0.25);
+	background: rgba(0, 0, 0, 0.05);
+	white-space: pre-wrap;
+	word-break: break-all;
+	max-height: 440px;
+	overflow: auto;
+}
+
+.ocks-risk-chip {
+	display: inline-block;
+	padding: 2px 8px;
+	border-radius: 4px;
+	font-size: 12px;
+	font-weight: 600;
+}
+.ocks-risk-low { background: rgba(22, 163, 74, 0.15); color: #15803d; }
+.ocks-risk-medium { background: rgba(217, 119, 6, 0.16); color: #b45309; }
+.ocks-risk-high { background: rgba(220, 38, 38, 0.16); color: #b91c1c; }
+
+@media (max-width: 640px) {
+	.ocks-grid {
+		grid-template-columns: 1fr;
+	}
+	.ocks-header-bar {
+		flex-direction: column;
+		align-items: flex-start;
+	}
+}

@@ -1,0 +1,82 @@
+{
+	"admin/services/openclash-killswitch": {
+		"title": "OpenClash Kill Switch",
+		"order": 65,
+		"action": {
+			"type": "alias",
+			"path": "admin/services/openclash-killswitch/overview"
+		},
+		"depends": {
+			"acl": [
+				"luci-app-openclash-killswitch"
+			],
+			"uci": {
+				"openclash-killswitch": true
+			}
+		}
+	},
+	"admin/services/openclash-killswitch/overview": {
+		"title": "运行状态仪表盘",
+		"order": 10,
+		"action": {
+			"type": "view",
+			"path": "openclash-killswitch/overview"
+		}
+	},
+	"admin/services/openclash-killswitch/settings": {
+		"title": "全局与联动配置",
+		"order": 20,
+		"action": {
+			"type": "view",
+			"path": "openclash-killswitch/settings"
+		}
+	},
+	"admin/services/openclash-killswitch/devices": {
+		"title": "设备与分组管理",
+		"order": 30,
+		"action": {
+			"type": "view",
+			"path": "openclash-killswitch/devices"
+		}
+	},
+	"admin/services/openclash-killswitch/policies": {
+		"title": "流量策略与模板",
+		"order": 40,
+		"action": {
+			"type": "view",
+			"path": "openclash-killswitch/policies"
+		}
+	},
+	"admin/services/openclash-killswitch/health": {
+		"title": "健康检测与出口 IP",
+		"order": 50,
+		"action": {
+			"type": "view",
+			"path": "openclash-killswitch/health"
+		}
+	},
+	"admin/services/openclash-killswitch/bypass": {
+		"title": "旁路由专项防护",
+		"order": 60,
+		"action": {
+			"type": "view",
+			"path": "openclash-killswitch/bypass"
+		}
+	},
+	"admin/services/openclash-killswitch/alerts": {
+		"title": "告警与历史统计",
+		"order": 70,
+		"action": {
+			"type": "view",
+			"path": "openclash-killswitch/alerts"
+		}
+	},
+	"admin/services/openclash-killswitch/diagnostics": {
+		"title": "诊断与故障模拟",
+		"order": 80,
+		"action": {
+			"type": "view",
+			"path": "openclash-killswitch/diagnostics"
+		}
+	}
+}

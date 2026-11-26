@@ -1,0 +1,71 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Project-Id-Version: luci-app-openclash-killswitch 1.0.0\n"
+"Language: en\n"
+
+msgid "OpenClash Kill Switch"
+msgstr "OpenClash Kill Switch"
+
+msgid "运行状态仪表盘"
+msgstr "Status Dashboard"
+
+msgid "全局与联动配置"
+msgstr "Global & OpenClash Settings"
+
+msgid "设备与分组管理"
+msgstr "Devices & Groups"
+
+msgid "流量策略与模板"
+msgstr "Traffic Policies & Presets"
+
+msgid "健康检测与出口 IP"
+msgstr "Health Checks & Exit IP"
+
+msgid "旁路由专项防护"
+msgstr "Bypass Router Protection"
+
+msgid "告警与历史统计"
+msgstr "Alerts & Statistics"
+
+msgid "诊断与故障模拟"
+msgstr "Diagnostics & Simulation"
+
+msgid "紧急全局熔断"
+msgstr "Emergency Global Block"
+
+msgid "恢复检测并解封"
+msgstr "Recheck & Unblock"
+
+msgid "立即检测"
+msgstr "Check Now"
+
+msgid "重载防火墙规则"
+msgstr "Reload Firewall"
+
+msgid "已保护"
+msgstr "Protected"
+
+msgid "已熔断"
+msgstr "Circuit Broken (Blocked)"
+
+msgid "手动熔断"
+msgstr "Manually Blocked"
+
+msgid "恢复检测中"
+msgstr "Recovering"
+
+msgid "初始化中"
+msgstr "Initializing"
+
+msgid "未启用"
+msgstr "Disabled"
+
+msgid "存在绕过风险"
+msgstr "Bypass Risk Detected"
+
+msgid "防火墙异常"
+msgstr "Firewall Error"
+
+msgid "配置异常"
+msgstr "Configuration Error"

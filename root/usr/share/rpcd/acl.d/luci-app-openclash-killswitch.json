@@ -1,0 +1,42 @@
+{
+	"luci-app-openclash-killswitch": {
+		"description": "Grant minimal-privilege access to OpenClash Kill Switch LuCI management",
+		"read": {
+			"ubus": {
+				"openclash-killswitch": [
+					"get_dashboard",
+					"discover_devices",
+					"get_presets",
+					"get_bypass_audit",
+					"generate_upstream_rules",
+					"get_stats",
+					"get_logs",
+					"get_rules",
+					"export_config"
+				]
+			},
+			"uci": [
+				"openclash-killswitch",
+				"openclash"
+			]
+		},
+		"write": {
+			"ubus": {
+				"openclash-killswitch": [
+					"control",
+					"test_health",
+					"whitelist_current_exit_ip",
+					"run_diagnostics",
+					"simulate",
+					"safe_apply",
+					"clear_stats",
+					"save_custom_presets",
+					"import_config"
+				]
+			},
+			"uci": [
+				"openclash-killswitch"
+			]
+		}
+	}
+}
